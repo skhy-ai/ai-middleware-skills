@@ -1,0 +1,8 @@
+node_modules/
+demo-out/
+tasks/
+__pycache__/
+*.pyc
+.pytest_cache/
+scratch/
+*.tmp
