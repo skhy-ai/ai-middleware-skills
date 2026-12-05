@@ -1,21 +1,29 @@
 ---
 name: scientific-deep-research
+license: AGPL-3.0
 description: >-
-  Autonomous multi-source scientific literature synthesis, citation
-  verification, and structured hypothesis generation via AI Middleware.
+  Tool-agnostic autonomous scientific literature synthesis, primary-source
+  citation verification, contradiction mapping, and structured hypothesis
+  generation across OpenAlex, arXiv, PubMed, and EuropePMC.
 ---
 
-# Scientific Deep Research & Literature Synthesis
+# Scientific Deep Research & Synthesis
 
-Use this skill for structured literature surveys, cross-referencing arXiv/PubMed/OpenAlex findings, and producing citation-grounded research briefs in AI Middleware.
+## Overview
 
-## AI Middleware Integration
-
-```bash
-aimiddleware chat --skill scientific-deep-research --prompt "Synthesize recent hybrid sensor fusion architectures with citations"
-```
+Enforces primary-source grounding, explicit uncertainty tracking, and structured evidence tables when synthesizing scientific literature.
 
 ## Workflow
-1. Decompose the research question into sub-queries (methods, benchmarks, failure modes).
-2. Cross-check primary sources and extract quantitative metrics.
-3. Emit a structured synthesis with explicit citation links and open gaps.
+
+1. **Multi-Source Retrieval**:
+   - Query at least two independent indexes (e.g., OpenAlex/CrossRef + arXiv/PubMed/EuropePMC) to avoid single-corpus bias.
+   - Resolve DOIs/PMIDs/arXiv IDs directly; never cite unverified titles or author lists from memory.
+2. **Claim-to-Evidence Grounding**:
+   - Map every quantitative claim or mechanism to an exact paper, sample size, experimental condition, and limitation (see `references/citation_and_synthesis_protocol.md`).
+   - Explicitly surface contradicting studies rather than averaging them away.
+3. **Structured Output**:
+   - Format syntheses using `templates/research_brief.md.tmpl`.
+4. **Optional AI Middleware Integration**:
+   ```bash
+   aimiddleware chat --skill scientific-deep-research --prompt "Synthesize recent evidence and open gaps for <topic>"
+   ```

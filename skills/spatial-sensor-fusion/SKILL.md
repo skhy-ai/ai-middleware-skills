@@ -1,21 +1,30 @@
 ---
 name: spatial-sensor-fusion
+license: AGPL-3.0
 description: >-
-  Edge computer vision (YOLO) and multi-sensor physical fusion (RF, acoustic,
-  radar, EO/IR) for real-time threat awareness via AI Middleware.
+  Tool-agnostic edge computer vision and multi-sensor physical fusion (RF,
+  acoustic, radar, EO/IR, LiDAR) workflow: coordinate-frame alignment,
+  Kalman/JPDA track association, SAPIENT-style track validation, and real-time
+  threat/object awareness.
 ---
 
-# Spatial Vision & Physical Sensor Fusion
+# Spatial Vision & Multi-Sensor Fusion
 
-Use this skill for multi-modal sensor fusion pipelines combining edge object detection, acoustic/RF bearings, and Kalman/IMM track association.
+## Overview
 
-## AI Middleware Integration
+Guides multi-sensor track fusion across EO/IR (YOLO/RT-DETR), radar, RF direction-finding, and acoustic arrays with strict coordinate-frame and schema validation.
 
-```bash
-aimiddleware chat --skill spatial-sensor-fusion --prompt "Correlate EO/IR bounding boxes with RF bearing tracks"
-```
+## Workflow
 
-## Capabilities
-- Real-time edge detection (`obj_det`) and bounding-box normalization
-- Multi-sensor track association and confidence weighting
-- SAPIENT-compatible detection and track event schemas
+1. **Validate Track Payloads (Stdlib CLI)**:
+   ```powershell
+   python "<skill_dir>/scripts/track_schema_check.py" validate --file tracks.json
+   ```
+   Ensures every fused track includes `track_id`, UTC `timestamp`, valid `lat`/`lon` (or `enu_m`), `confidence` in `[0, 1]`, and `sensor_sources`.
+2. **Coordinate & Time Synchronization**:
+   - Align sensor clocks (PTP/NTP) before associating detections; account for latency skew in Kalman state prediction.
+   - Normalize all detections into a common frame (`WGS84` or local `ENU`) before track-to-track fusion (see `references/sapient_and_kalman_fusion.md`).
+3. **Optional AI Middleware Integration**:
+   ```bash
+   aimiddleware chat --skill spatial-sensor-fusion --prompt "Design Kalman track association across EO/IR and RF sensors"
+   ```

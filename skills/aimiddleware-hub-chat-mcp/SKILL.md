@@ -1,32 +1,29 @@
 ---
 name: aimiddleware-hub-chat-mcp
+license: AGPL-3.0
 description: >-
-  Run Intelligence Hub chat sessions, attach agentic skills, manage MCP servers,
-  and install or uninstall skills from skhy-ai/ai-middleware-skills using the
-  aimiddleware CLI.
+  Run Intelligence Hub chat sessions with explicit model binding, attach
+  agentic skills, manage MCP tool servers, and install skills directly from
+  skhy-ai/ai-middleware-skills.
 ---
 
-# AI Middleware Intelligence Hub, Chat, MCP & Skills
+# AI Middleware Intelligence Hub, Chat & MCP
 
-Use this skill when chatting through Vidur's Intelligence Hub, managing MCP tool servers, or installing/attaching agentic skills via `aimiddleware`.
+## Overview
 
-## Core Commands
+Connects CLI/Desktop Chat Playground sessions to local or cloud models, attaches agentic skills, and manages MCP tool servers.
 
-```bash
-# List available & installed agentic skills or tactical domain clusters
-aimiddleware skills list
-aimiddleware skills list --category "Scientific & Domain"
-aimiddleware skills domains
+## Workflow
 
-# Install or uninstall a skill (defaults to skhy-ai/ai-middleware-skills)
-aimiddleware skills install demo-video-creator
-aimiddleware skills install aimiddleware-setup-and-tiers --repo skhy-ai/ai-middleware-skills
-aimiddleware skills uninstall <slug>
-
-# Start interactive or single-turn Intelligence Hub chat with attached skills
-aimiddleware chat --skill aimiddleware-setup-and-tiers --prompt "Check host readiness"
-aimiddleware chat --session <session_id> --model <model_id>
-
-# Manage MCP servers
-aimiddleware mcp
-```
+1. **Install & Manage Skills**:
+   ```bash
+   aimiddleware skills list
+   aimiddleware skills install <skill-slug>
+   ```
+2. **Manage MCP Tool Servers**:
+   - Register and inspect MCP servers in `mcp_config.json` (e.g., `aimiddleware_science_eng_mcp`, `odoo_crm_mcp`, `pubmed_biomedical_mcp`).
+3. **Run Chat with Explicit Model Binding**:
+   ```bash
+   aimiddleware chat --skill <skill-slug> --prompt "<your prompt>"
+   ```
+   - Verify model health before binding (see `references/mcp_and_chat_binding.md`).

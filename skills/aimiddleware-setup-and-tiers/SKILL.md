@@ -1,37 +1,32 @@
 ---
 name: aimiddleware-setup-and-tiers
+license: AGPL-3.0
 description: >-
-  Detect hardware tiers, toggle CPU-only OpenVINO auto-conversion, inspect
-  system telemetry and microservice health, and configure hyperscaler CLIs via
-  the aimiddleware CLI.
+  Detect local hardware tiers (tier0-cpu through tier5-6-datacenter), manage
+  persistent daemons with automatic port shifting, toggle CPU-only OpenVINO
+  auto-conversion, inspect Vidur/DataS/DataC/Orchestrator health and model
+  healthchecks, and configure hyperscaler CLIs.
 ---
 
-# AI Middleware Setup, Hardware Tiers & Telemetry
+# AI Middleware Setup, Hardware Tiers & Daemons
 
-Use this skill when onboarding a machine, checking microservice health, tuning CPU/GPU tiers, or configuring cloud CLIs with `aimiddleware`.
+## Overview
 
-## Core Commands
-
-```bash
-# Inspect CPU, RAM, dynamic VRAM pool, and Vidur/DataS/DataC/Orchestrator health
-aimiddleware status
-
-# Detect local hardware tier and recommended installer bundle
-aimiddleware tier-detect --summary
-aimiddleware tier-detect
-
-# Toggle CPU-only OpenVINO auto-conversion
-aimiddleware openvino
-aimiddleware openvino --enable
-aimiddleware openvino --disable
-
-# Check or configure hyperscaler/infra CLIs (aws, gcp, azure, do, terraform, tailscale)
-aimiddleware cloud-cli status
-aimiddleware cloud-cli prefs --providers aws,terraform --bundle core --summary
-aimiddleware cloud-cli install --providers aws --dry-run
-```
+Configures and troubleshoots local AI Middleware deployments across hardware tiers, persistent background daemons, OpenVINO CPU optimization, and model healthchecks.
 
 ## Workflow
-1. Run `aimiddleware tier-detect --summary` to verify the host hardware tier before starting heavy models.
-2. Run `aimiddleware status` to confirm ports `8000` (Vidur), `8001` (DataS), `8002` (DataC), and `8003` (Orchestrator) are online.
-3. For CPU-only hosts, enable OpenVINO conversion with `aimiddleware openvino --enable`.
+
+1. **Inspect Hardware Tier & Daemon Status**:
+   ```bash
+   aimiddleware status
+   aimiddleware tiers detect
+   aimiddleware model-health
+   ```
+2. **Manage Persistent Daemons & Port Shifting**:
+   - Daemons (`vidur`, `datas`, `datac`, `orchestrator`) persist state in `.aimiddleware_daemons.json` and automatically shift ports if defaults are occupied.
+   - Use `aimiddleware start` / `aimiddleware stop` rather than killing processes manually.
+3. **CPU-Only OpenVINO Auto-Conversion**:
+   - On `tier0-cpu`, enable OpenVINO IR conversion so local models run without a discrete GPU.
+4. **Cloud & Hyperscaler CLIs**:
+   - Configure AWS/Azure/GCP/DigitalOcean/Doubleword adapters via `aimiddleware cloud setup`.
+   - See `references/tiers_and_daemons.md` for tier matrix and recovery steps.

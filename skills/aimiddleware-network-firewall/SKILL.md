@@ -1,34 +1,32 @@
 ---
 name: aimiddleware-network-firewall
+license: AGPL-3.0
 description: >-
-  Manage Vidur application-layer network connectivity policies (online,
-  model-download-only, air-gapped) and OS-native firewall rules for AI Middleware
-  ports via the aimiddleware CLI.
+  Switch Vidur connectivity modes (air-gapped, model-download-only, online),
+  enforce least-privilege OS-native firewall rules across AI Middleware ports,
+  and audit outbound egress endpoints.
 ---
 
-# AI Middleware Network Policy & OS Firewall
+# AI Middleware Network & Firewall
 
-Use this skill when locking down a sovereign deployment, switching between online and air-gapped modes, or applying OS-native firewall rules.
+## Overview
 
-## Core Commands
+Controls outbound network posture and OS-native firewall rules (`netsh` on Windows, `pfctl`/`socketfilterfw` on macOS, `ufw` on Linux) for AI Middleware services.
 
-```bash
-# Inspect current app-layer network policy
-aimiddleware network --summary
+## Workflow
 
-# Switch connectivity mode (online | model-download-only | air-gapped)
-aimiddleware network mode --set air-gapped --summary
-aimiddleware network mode --set model-download-only --summary
-aimiddleware network mode --set online --summary
-
-# Inspect or apply OS-native firewall rules (ports 1919, 8000-8003, 8088)
-aimiddleware firewall status --summary
-aimiddleware firewall apply --mode air-gapped --dry-run
-aimiddleware firewall apply --mode model-download-only --summary
-aimiddleware firewall reset --dry-run
-```
-
-## Modes
-- `air-gapped`: Total offline sovereign lockout; loopback `127.0.0.1` IPC only.
-- `model-download-only`: Blocks external inbound traffic; allows HuggingFace & Ollama model downloads.
-- `online`: External cloud providers, MCP endpoints, and local models allowed.
+1. **Inspect Current Connectivity Mode**:
+   ```bash
+   aimiddleware network status
+   ```
+2. **Switch Modes Safely**:
+   - `air-gapped`: Blocks all external egress; only loopback (`127.0.0.1`) IPC allowed.
+   - `model-download-only`: Allows temporary HTTPS egress to model registries (`huggingface.co`, `ollama.com`), then reverts.
+   - `online`: Allows configured cloud/MCP/API endpoints.
+   ```bash
+   aimiddleware network mode air-gapped
+   aimiddleware network mode model-download-only
+   aimiddleware network mode online
+   ```
+3. **Apply & Verify OS Firewall Rules**:
+   - Bind local services to `127.0.0.1` unless LAN exposure is explicitly required (see `references/connectivity_modes.md`).

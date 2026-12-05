@@ -22,6 +22,78 @@
       "installCommand": "aimiddleware skills install cross-platform-installer"
     },
     {
+      "slug": "ai-search-seo-geo",
+      "name": "AI Search, SEO & GEO Discovery",
+      "category": "Web & Growth",
+      "description": "Audit and optimize web repositories for traditional SEO and AI search/GEO discovery (GPTBot, PerplexityBot, ClaudeBot, llms.txt, JSON-LD, canonicals, and stale domains).",
+      "tags": ["seo", "geo", "llms-txt", "json-ld", "robots"],
+      "path": "skills/ai-search-seo-geo",
+      "installCommand": "aimiddleware skills install ai-search-seo-geo"
+    },
+    {
+      "slug": "repo-history-sanitizer",
+      "name": "Repository History Sanitizer",
+      "category": "CLI & Ops",
+      "description": "Scan staged files and unpushed git commits for oversized binary blobs (>50 MB) and accidental secret/key leaks, with safe history cleanup and Git LFS hardening.",
+      "tags": ["git", "lfs", "secrets", "cleanup"],
+      "path": "skills/repo-history-sanitizer",
+      "installCommand": "aimiddleware skills install repo-history-sanitizer"
+    },
+    {
+      "slug": "cloud-security-posture-audit",
+      "name": "Cloud & Web Security Posture Audit",
+      "category": "Security & Ops",
+      "description": "Audit web, Electron, and cloud repos for CSP weaknesses, wildcard CORS, permissive IAM policies, hardcoded credentials, and DNS SPF/DMARC/TXT verification.",
+      "tags": ["security", "csp", "dns", "iam", "cors"],
+      "path": "skills/cloud-security-posture-audit",
+      "installCommand": "aimiddleware skills install cloud-security-posture-audit"
+    },
+    {
+      "slug": "i18n-theme-parity",
+      "name": "i18n, Theme & Asset Integrity Parity",
+      "category": "Web & Growth",
+      "description": "Audit frontend apps for multi-language JSON key parity across locales, dark/light theme contrast & token consistency, and broken local image references.",
+      "tags": ["i18n", "theme", "accessibility", "assets"],
+      "path": "skills/i18n-theme-parity",
+      "installCommand": "aimiddleware skills install i18n-theme-parity"
+    },
+    {
+      "slug": "llm-eval-probe-architect",
+      "name": "LLM Eval & Probe Suite Architect",
+      "category": "AI & Eval",
+      "description": "Design and scaffold multi-modal LLM & agent evaluation suites across text, vision, multi-turn conversation, and LLM-as-a-judge probe modes.",
+      "tags": ["eval", "llm-judge", "probes", "testing"],
+      "path": "skills/llm-eval-probe-architect",
+      "installCommand": "aimiddleware skills install llm-eval-probe-architect"
+    },
+    {
+      "slug": "electron-desktop-ship",
+      "name": "Electron Desktop Parity & Shipping",
+      "category": "CLI & Ops",
+      "description": "End-to-end Electron + React/Vite shipping workflow: backend-to-UI API parity audit, contextIsolation + CSP hardening, Playwright E2E, and packaging.",
+      "tags": ["electron", "desktop", "csp", "playwright"],
+      "path": "skills/electron-desktop-ship",
+      "installCommand": "aimiddleware skills install electron-desktop-ship"
+    },
+    {
+      "slug": "repo-to-whitepaper-pitch",
+      "name": "Repo to Whitepaper & Executive Pitch",
+      "category": "Docs & Pitch",
+      "description": "Distill any codebase, README, and ADRs into an executive 2-pager, investor pitch, or printer-friendly HTML/PDF whitepaper with @media print CSS.",
+      "tags": ["whitepaper", "pitch", "print-css", "docs"],
+      "path": "skills/repo-to-whitepaper-pitch",
+      "installCommand": "aimiddleware skills install repo-to-whitepaper-pitch"
+    },
+    {
+      "slug": "geospatial-3d-simulator",
+      "name": "Geospatial & 3D Simulator Engineering",
+      "category": "Scientific & Domain",
+      "description": "Architecture and performance playbook for interactive 2D/3D geospatial maps (Leaflet) and engineering/CAD/UTM simulators (Three.js, isometric stacking).",
+      "tags": ["leaflet", "threejs", "simulator", "performance"],
+      "path": "skills/geospatial-3d-simulator",
+      "installCommand": "aimiddleware skills install geospatial-3d-simulator"
+    },
+    {
       "slug": "aimiddleware-setup-and-tiers",
       "name": "AI Middleware Setup & Tiers",
       "category": "CLI & Ops",
@@ -70,7 +142,7 @@
       "slug": "scientific-drug-discovery",
       "name": "Scientific Drug Discovery (QSAR)",
       "category": "Scientific & Domain",
-      "description": "Molecular QSAR modeling, SMILES validation, Lipinski/ADMET descriptor screening, and candidate ranking via AI Middleware.",
+      "description": "Tool-agnostic molecular QSAR modeling, SMILES curation, Lipinski/Veber ADMET descriptor screening, and candidate ranking.",
       "tags": ["scientific", "qsar", "rdkit", "admet"],
       "path": "skills/scientific-drug-discovery",
       "installCommand": "aimiddleware skills install scientific-drug-discovery"
@@ -110,6 +182,42 @@
       "tags": ["spatial", "sensor-fusion", "yolo", "sapient"],
       "path": "skills/spatial-sensor-fusion",
       "installCommand": "aimiddleware skills install spatial-sensor-fusion"
+    },
+    {
+      "slug": "ai-provider-gateway-routing",
+      "name": "AI Provider Gateway & Routing",
+      "category": "AI & Eval",
+      "description": "Design and audit multi-provider LLM gateways: normalize adapters, enforce model healthchecks and deprecation fallbacks, and validate timeout/circuit-breaker budgets.",
+      "tags": ["gateway", "routing", "healthcheck", "fallback"],
+      "path": "skills/ai-provider-gateway-routing",
+      "installCommand": "aimiddleware skills install ai-provider-gateway-routing"
+    },
+    {
+      "slug": "commerce-marketplace-checkout",
+      "name": "Commerce, Marketplace & Order Pipeline",
+      "category": "Web & Growth",
+      "description": "Audit and build e-commerce catalogs, preset-to-SKU configurator bridges, multi-location order pipelines, and checkout validation.",
+      "tags": ["commerce", "catalog", "sku", "orders"],
+      "path": "skills/commerce-marketplace-checkout",
+      "installCommand": "aimiddleware skills install commerce-marketplace-checkout"
+    },
+    {
+      "slug": "docs-hub-and-pdf-viewer",
+      "name": "Documentation Hub & Clickable PDF Viewer",
+      "category": "Docs & Pitch",
+      "description": "Build and audit searchable documentation portals, ADR hubs, and clickable PDF deep-link viewers (#page=N) with broken-link detection.",
+      "tags": ["docs", "pdf", "adr", "links"],
+      "path": "skills/docs-hub-and-pdf-viewer",
+      "installCommand": "aimiddleware skills install docs-hub-and-pdf-viewer"
+    },
+    {
+      "slug": "supabase-auth-email-migration",
+      "name": "Supabase Migrations, RLS & Auth Email Hardening",
+      "category": "Security & Ops",
+      "description": "Audit Supabase/Postgres SQL migrations for zero-downtime expand/contract safety and Row-Level Security (RLS), Auth email redirects, and CSP alignment.",
+      "tags": ["supabase", "postgres", "rls", "auth", "migrations"],
+      "path": "skills/supabase-auth-email-migration",
+      "installCommand": "aimiddleware skills install supabase-auth-email-migration"
     }
   ]
 }
