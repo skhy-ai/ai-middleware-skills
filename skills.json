@@ -1,7 +1,7 @@
 {
   "repo": "skhy-ai/ai-middleware-skills",
   "repoUrl": "https://github.com/skhy-ai/ai-middleware-skills",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-06",
   "skills": [
     {
       "slug": "demo-video-creator",
@@ -11,6 +11,15 @@
       "tags": ["playwright", "video", "cli", "dom-audit"],
       "path": "skills/demo-video-creator",
       "installCommand": "aimiddleware skills install demo-video-creator"
+    },
+    {
+      "slug": "cross-platform-installer",
+      "name": "Cross-Platform Installer",
+      "category": "CLI & Ops",
+      "description": "Multi-agent cross-platform installer skill for any code repository. Inspects languages and dependency tiers, discovers services and listen ports, enforces OS firewall policies, scaffolds native installers (NSIS, pkg, deb, zip/tar.gz) with signing and SBOM, and smoke-verifies artifacts.",
+      "tags": ["installer", "cross-platform", "nsis", "pkg", "deb", "sbom", "firewall"],
+      "path": "skills/cross-platform-installer",
+      "installCommand": "aimiddleware skills install cross-platform-installer"
     },
     {
       "slug": "aimiddleware-setup-and-tiers",

@@ -23,6 +23,7 @@ You can also browse all available tools and copy install commands on the AI Midd
 | Skill | Category | Install Command |
 |---|---|---|
 | `demo-video-creator` | Media & Demo | `aimiddleware skills install demo-video-creator` |
+| `cross-platform-installer` | CLI & Ops | `aimiddleware skills install cross-platform-installer` |
 | `aimiddleware-setup-and-tiers` | CLI & Ops | `aimiddleware skills install aimiddleware-setup-and-tiers` |
 | `aimiddleware-network-firewall` | CLI & Ops | `aimiddleware skills install aimiddleware-network-firewall` |
 | `aimiddleware-vault-and-keys` | CLI & Ops | `aimiddleware skills install aimiddleware-vault-and-keys` |
