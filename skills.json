@@ -225,7 +225,7 @@
       "category": "CLI & Ops",
       "description": "One-time polyglot graph initialization (graph.json, ARCHITECTURE.md, FLOWS.md, interactive UML explorer.html), root setup, docstring seeding, and user sign-off.",
       "tags": ["architecture", "graph", "uml", "sequence-diagram", "init"],
-      "path": "skills/arch-graph-init",
+      "path": "plugins/arch-graph-suite/skills/arch-graph-init",
       "installCommand": "aimiddleware skills install arch-graph-init"
     },
     {
@@ -234,7 +234,7 @@
       "category": "CLI & Ops",
       "description": "Token-efficient graph-first planning with incremental hash sync, exact method line ranges, bounded read-segment fallback, UML sequence/class flows, and subagent delegation.",
       "tags": ["architecture", "graph", "planning", "uml", "sequence-diagram"],
-      "path": "skills/arch-graph-planner",
+      "path": "plugins/arch-graph-suite/skills/arch-graph-planner",
       "installCommand": "aimiddleware skills install arch-graph-planner"
     },
     {
@@ -243,7 +243,7 @@
       "category": "CLI & Ops",
       "description": "Post-edit incremental graph/UML sync, bounded read-segment comment/ADR checks, plan diffing, orphan-code confirmation gate, and subagent code review.",
       "tags": ["architecture", "code-review", "orphans", "uml", "docs"],
-      "path": "skills/arch-graph-review",
+      "path": "plugins/arch-graph-suite/skills/arch-graph-review",
       "installCommand": "aimiddleware skills install arch-graph-review"
     },
     {
@@ -252,7 +252,7 @@
       "category": "CLI & Ops",
       "description": "Generates Fix vs. Do-Not-Fix triage artifacts from graph.json and packages bounded slices for code-review-and-quality.",
       "tags": ["architecture", "code-review", "triage", "cycles", "orphans"],
-      "path": "skills/arch-graph-code-review-and-quality",
+      "path": "plugins/arch-graph-suite/skills/arch-graph-code-review-and-quality",
       "installCommand": "aimiddleware skills install arch-graph-code-review-and-quality"
     }
   ]

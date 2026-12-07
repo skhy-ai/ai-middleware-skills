@@ -186,15 +186,18 @@ def _parse_python_module(path: Path, rel: str) -> dict[str, Any]:
     has_route_decorator = False
     has_main_guard = "__name__" in text and "__main__" in text
 
-    for node in tree.body:
-        if isinstance(node, ast.Import):
-            raw_imports.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            prefix = "." * node.level
-            mod = node.module or ""
+    # Walk full AST so lazy/function-scoped and try/except imports are captured
+    for ast_node in ast.walk(tree):
+        if isinstance(ast_node, ast.Import):
+            raw_imports.extend(alias.name for alias in ast_node.names)
+        elif isinstance(ast_node, ast.ImportFrom):
+            prefix = "." * ast_node.level
+            mod = ast_node.module or ""
             if prefix or mod:
                 raw_imports.append(f"{prefix}{mod}")
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             decs = _decorator_names(node)
             if any(any(h in d.lower() for h in ROUTE_DECORATOR_HINTS) for d in decs):
                 has_route_decorator = True
@@ -443,10 +446,19 @@ def _build_module_lookups(module_ids: list[str]) -> tuple[dict[str, str], dict[s
     for mid in module_ids:
         stem_lookup[Path(mid).stem] = mid
         if mid.endswith(".py"):
-            dotted = mid[:-3].replace("/", ".")
+            no_ext = mid[:-3]
+            dotted = no_ext.replace("/", ".")
             py_lookup[dotted] = mid
             if dotted.endswith(".__init__"):
                 py_lookup[dotted[:-9]] = mid
+            # Monorepo src/ layout support (e.g., packages/vidur/src/vidur/main.py -> vidur.main)
+            parts = no_ext.split("/")
+            if "src" in parts:
+                sub = ".".join(parts[parts.index("src") + 1 :])
+                if sub:
+                    py_lookup.setdefault(sub, mid)
+                    if sub.endswith(".__init__"):
+                        py_lookup.setdefault(sub[:-9], mid)
     return py_lookup, stem_lookup
 
 
@@ -462,23 +474,32 @@ def _resolve_import(src_id: str, raw: str, all_ids: set[str], py_lookup: dict[st
         if raw in py_lookup:
             return py_lookup[raw]
         segs = raw.split(".")
-        while len(segs) > 1:
-            segs.pop()
-            if ".".join(segs) in py_lookup:
-                return py_lookup[".".join(segs)]
+        while len(segments := segs) > 1:
+            segments.pop()
+            if ".".join(segments) in py_lookup:
+                return py_lookup[".".join(segments)]
         return None
+
+    # TS/JS @/ alias resolution relative to nearest src/ ancestor
+    if raw.startswith("@/"):
+        parts = Path(src_id).parts
+        src_base = "/".join(parts[: parts.index("src") + 1]) if "src" in parts else ""
+        alias_rel = f"{src_base}/{raw[2:]}".lstrip("/")
+        for ext in ("", *EXT_TO_LANG.keys(), "/index.ts", "/index.tsx", "/index.js"):
+            if f"{alias_rel}{ext}" in all_ids:
+                return f"{alias_rel}{ext}"
 
     if raw.startswith("."):
         rel_target = (Path(src_id).parent / raw).as_posix()
-        parts: list[str] = []
+        parts_norm: list[str] = []
         for seg in rel_target.split("/"):
             if seg in ("", "."):
                 continue
-            if seg == ".." and parts:
-                parts.pop()
+            if seg == ".." and parts_norm:
+                parts_norm.pop()
             elif seg != "..":
-                parts.append(seg)
-        norm = "/".join(parts)
+                parts_norm.append(seg)
+        norm = "/".join(parts_norm)
         for ext in ("", *EXT_TO_LANG.keys(), "/index.ts", "/index.tsx", "/index.js", "/mod.rs"):
             if f"{norm}{ext}" in all_ids:
                 return f"{norm}{ext}"
@@ -547,7 +568,25 @@ def _finalize_graph(repo: Path, modules_map: dict[str, dict[str, Any]], custom_r
         mod["imported_by"] = sorted(set(mod["imported_by"]))
         mod["is_root"] = _is_root_module(mod, roots_set)
 
-    orphan_modules = sorted(mid for mid, m in modules_map.items() if not m["is_root"] and not m["imported_by"])
+    # Also treat modules with external cross-module method call callers as connected (not orphans)
+    sym_owners: dict[str, set[str]] = {}
+    for mid, m in modules_map.items():
+        for s in m["symbols"]:
+            sym_owners.setdefault(s["name"], set()).add(mid)
+            sym_owners.setdefault(s["name"].split(".")[-1], set()).add(mid)
+
+    externally_called_mods: set[str] = set()
+    for caller_mid, m in modules_map.items():
+        for s in m["symbols"]:
+            for c in s.get("calls", []):
+                for tgt_mid in sym_owners.get(c["target"], ()):
+                    if tgt_mid != caller_mid:
+                        externally_called_mods.add(tgt_mid)
+
+    orphan_modules = sorted(
+        mid for mid, m in modules_map.items()
+        if not m["is_root"] and not m["imported_by"] and mid not in externally_called_mods
+    )
     all_called = {c["target"] for m in modules_map.values() for s in m["symbols"] for c in s.get("calls", [])}
     orphan_symbols = [
         {"module": mid, "symbol": s["name"], "line": s["start_line"]}
@@ -849,6 +888,7 @@ def render_explorer_html(graph: dict[str, Any]) -> str:
   .b-orphan {{ background:#ffe4e6; color:#be123c; }}
   .b-root {{ background:#d1fae5; color:#047857; }}
   .b-nodoc {{ background:#fef3c7; color:#b45309; }}
+  .b-fix {{ background:#fee2e2; color:#991b1b; }}
   .stage-wrap {{ position:relative; flex:1; overflow:hidden; background:#ffffff; cursor:grab; }}
   .stage-wrap:active {{ cursor:grabbing; }}
   svg#stage-svg {{ width:100%; height:100%; display:block; user-select:none; }}
@@ -876,6 +916,7 @@ def render_explorer_html(graph: dict[str, Any]) -> str:
   <div class="filters">
     <button class="pill active" data-filter="all">All</button>
     <button class="pill orphan-pill" data-filter="orphan">All Orphans</button>
+    <button class="pill" data-filter="fix">Fix Targets</button>
     <button class="pill" data-filter="root">Roots</button>
     <button class="pill" data-filter="nodoc">Missing Docs</button>
   </div>
@@ -894,6 +935,8 @@ def render_explorer_html(graph: dict[str, Any]) -> str:
       <button class="pill" onclick="setZoom(1)">100%</button>
       <button class="pill" onclick="zoomBy(1.25)">+</button>
       <button class="pill" onclick="zoomBy(0.8)">-</button>
+      <button class="pill active" id="bgEdgeBtn" onclick="toggleBgEdges()">Bg Edges</button>
+      <button class="pill" onclick="relayoutGlobal()">Re-Layout</button>
       <button class="pill" onclick="clearSelection()">Clear Focus</button>
     </div>
   </div>
@@ -925,8 +968,23 @@ const METHOD_LINKS = DATA.methodLinks;
 const ORPHAN_MODS = new Set(GRAPH.orphans.modules);
 const ORPHAN_SYMS = new Set(GRAPH.orphans.symbols.map(s => `${{s.module}}::${{s.symbol}}`));
 
-let filterMode = "all", activeTab = "global", dirScope = "", selectedNodeKey = null, flowIdx = 0;
+let filterMode = "all", activeTab = "global", dirScope = "", selectedNodeKey = null, flowIdx = 0, showBgEdges = true, customSeqFlow = null;
 let panX = 20, panY = 20, zoom = 1, contentW = 1000, contentH = 700;
+const classPositions = new Map();
+
+function isTestMod(mid) {{
+  const name = mid.split("/").slice(-1)[0].toLowerCase();
+  return ("/" + mid).includes("/tests/") || name.startsWith("test_") || name.includes(".test.") || name.includes(".spec.") || name.endsWith("_test.go");
+}}
+function getTriageFlags(mid) {{
+  const m = GRAPH.modules[mid];
+  const flags = [];
+  if (!m) return flags;
+  if (!isTestMod(mid) && (m.lines > 600 || m.symbols.length > 30)) flags.push("Oversized");
+  if (!m.is_root && !isTestMod(mid) && m.imported_by.length >= 3 && !m.imported_by.some(isTestMod)) flags.push("Untested Hotspot");
+  if (ORPHAN_MODS.has(mid)) flags.push("Orphan");
+  return flags;
+}}
 
 document.getElementById("stats").textContent = `${{GRAPH.summary.modules}} files • ${{GRAPH.summary.symbols}} methods/symbols • ${{GRAPH.summary.orphan_modules}} orphan files • ${{GRAPH.summary.orphan_symbols}} orphan fns`;
 
@@ -944,6 +1002,7 @@ function modMatchesFilter(id) {{
   }}
   const hasOrphanSym = m.symbols.some(s => ORPHAN_SYMS.has(`${{id}}::${{s.name}}`));
   if (filterMode === "orphan" && !ORPHAN_MODS.has(id) && !hasOrphanSym) return false;
+  if (filterMode === "fix" && getTriageFlags(id).length === 0) return false;
   if (filterMode === "root" && !m.is_root) return false;
   if (filterMode === "nodoc" && m.docstring) return false;
   if (!q) return true;
@@ -959,10 +1018,11 @@ function renderSidebar() {{
   }}
   html += ids.map(id => {{
     const m = GRAPH.modules[id];
+    const flags = getTriageFlags(id);
     const isOrph = ORPHAN_MODS.has(id);
-    const b = isOrph ? '<span class="badge b-orphan">orphan</span>' : (m.is_root ? '<span class="badge b-root">root</span>' : (!m.docstring ? '<span class="badge b-nodoc">no-doc</span>' : ''));
-    const sel = selectedNodeKey && selectedNodeKey.startsWith(id) ? "selected" : "";
-    return `<div class="item ${{sel}}" onclick="focusNode('${{id}}')">${{id}}${{b}}</div>`;
+    const b = isOrph ? '<span class="badge b-orphan">orphan</span>' : (flags.length ? `<span class="badge b-fix">${{flags[0]}}</span>` : (m.is_root ? '<span class="badge b-root">root</span>' : (!m.docstring ? '<span class="badge b-nodoc">no-doc</span>' : '')));
+    const sel = selectedNodeKey && selectedNodeKey.split("::")[0] === id ? "selected" : "";
+    return `<div class="item ${{sel}}" onclick="focusNode('${{id}}', true)">${{id}}${{b}}</div>`;
   }}).join("");
   listEl.innerHTML = html || "<div style='color:var(--muted);font-size:12px;'>No matches.</div>";
 }}
@@ -982,53 +1042,167 @@ function fitToScreen() {{
 }}
 function setZoom(z) {{ zoom = z; applyTransform(); }}
 function zoomBy(f) {{ zoom = Math.min(3.0, Math.max(0.06, zoom * f)); applyTransform(); }}
-function clearSelection() {{ selectedNodeKey = null; renderStage(); renderInspector(); renderSidebar(); }}
-function focusNode(key) {{ selectedNodeKey = key; renderSidebar(); renderStage(); renderInspector(); }}
+function centerOnBox(box) {{
+  if (!box) return;
+  const wrap = document.getElementById("stageWrap");
+  const w = Math.max(wrap.clientWidth, 300), h = Math.max(wrap.clientHeight, 300);
+  zoom = Math.max(zoom, 0.72);
+  panX = w / 2 - (box.x + box.w / 2) * zoom;
+  panY = h / 2 - (box.y + box.h / 2) * zoom;
+  applyTransform();
+}}
+function toggleBgEdges() {{
+  showBgEdges = !showBgEdges;
+  document.getElementById("bgEdgeBtn").classList.toggle("active", showBgEdges);
+  renderStage();
+}}
+function clearSelection() {{ selectedNodeKey = null; customSeqFlow = null; renderStage(); renderInspector(); renderSidebar(); }}
+function focusNode(key, shouldCenter = false) {{
+  selectedNodeKey = key;
+  renderSidebar(); renderStage(); renderInspector();
+  if (shouldCenter) {{
+    const modId = key.split("::")[0];
+    if (activeTab === "global") centerOnBox(floatingPositions.get(modId));
+    else if (activeTab === "cls") centerOnBox(classPositions.get(key) || classPositions.get(modId));
+  }}
+}}
 
 function esc(s) {{ return String(s || "").replace(/[&<>"]/g, c => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}}[c])); }}
 
-function renderGlobalMap() {{
-  const ids = Object.keys(GRAPH.modules).sort().filter(modMatchesFilter);
-  const byDir = new Map();
-  ids.forEach(id => {{
-    const d = id.includes("/") ? id.split("/").slice(0, -1).join("/") : "(root)";
-    if (!byDir.has(d)) byDir.set(d, []);
-    byDir.get(d).push(id);
+const floatingPositions = new Map();
+function relayoutGlobal() {{ floatingPositions.clear(); renderStage(); fitToScreen(); }}
+
+function computeFloatingLayout(ids) {{
+  const CELL_W = 240, NODE_H = 22, NODE_GAP = 4, HDR_H = 30, PAD = 28;
+  const idSet = new Set(ids);
+  const sizes = new Map();
+  const connected = new Set();
+
+  ids.forEach(mid => {{
+    const syms = GRAPH.modules[mid].symbols.slice(0, 28);
+    const h = HDR_H + Math.max(1, syms.length) * (NODE_H + NODE_GAP) + 12;
+    sizes.set(mid, {{ w: CELL_W, h }});
   }});
 
-  const CELL_W = 240, PAD_X = 24, PAD_Y = 20, NODE_H = 22, NODE_GAP = 4, HDR_H = 30;
-  const COLS = Math.max(2, Math.min(5, Math.ceil(Math.sqrt(Math.max(ids.length, 1)))));
-  const nodePos = new Map();
-  const cellPos = new Map();
-  let curY = 20, maxX = 900;
+  const links = [];
+  GRAPH.edges.forEach(e => {{
+    if (idSet.has(e.source) && idSet.has(e.target)) {{
+      links.push([e.source, e.target]);
+      connected.add(e.source); connected.add(e.target);
+    }}
+  }});
+  METHOD_LINKS.forEach(l => {{
+    if (idSet.has(l.fromMod) && idSet.has(l.toMod) && l.fromMod !== l.toMod) {{
+      links.push([l.fromMod, l.toMod]);
+      connected.add(l.fromMod); connected.add(l.toMod);
+    }}
+  }});
 
-  for (const [dir, modIds] of byDir.entries()) {{
-    const dirStartY = curY;
-    let col = 0, rowY = curY + 34, rowMaxH = 0;
-    const dirBoxes = [];
+  const connIds = ids.filter(id => connected.has(id));
+  const isoIds = ids.filter(id => !connected.has(id));
 
-    modIds.forEach(mid => {{
-      const m = GRAPH.modules[mid];
-      const syms = m.symbols.slice(0, 28);
-      const cellH = HDR_H + Math.max(1, syms.length) * (NODE_H + NODE_GAP) + 12;
-      const x = 24 + col * (CELL_W + PAD_X);
-      const y = rowY;
-      cellPos.set(mid, {{x, y, w: CELL_W, h: cellH}});
-      syms.forEach((s, idx) => {{
-        const ny = y + HDR_H + idx * (NODE_H + NODE_GAP);
-        nodePos.set(`${{mid}}::${{s.name}}`, {{x: x + 8, y: ny, w: CELL_W - 16, h: NODE_H, sym: s, mod: mid}});
-      }});
-      rowMaxH = Math.max(rowMaxH, cellH);
-      maxX = Math.max(maxX, x + CELL_W + 40);
-      col++;
-      if (col >= COLS) {{ col = 0; rowY += rowMaxH + PAD_Y; rowMaxH = 0; }}
+  const cols = Math.max(2, Math.ceil(Math.sqrt(Math.max(connIds.length, 1))));
+  const pos = new Map();
+  connIds.forEach((id, i) => {{
+    const s = sizes.get(id);
+    const cached = floatingPositions.get(id);
+    pos.set(id, cached ? {{ ...cached, w: s.w, h: s.h }} : {{
+      x: 40 + (i % cols) * (CELL_W + 90),
+      y: 40 + Math.floor(i / cols) * 220,
+      w: s.w, h: s.h,
     }});
-    curY = rowY + (rowMaxH ? rowMaxH + PAD_Y : 12);
-    dirBoxes.push({{dir, y: dirStartY, h: curY - dirStartY - 8}});
-  }}
-  contentW = maxX; contentH = Math.max(curY + 20, 400);
+  }});
 
-  // Determine connected highlight set without collapsing anything
+  if (connIds.length > 1) {{
+    for (let iter = 0; iter < 45; iter++) {{
+      const disp = new Map(connIds.map(id => [id, {{ dx: 0, dy: 0 }}]));
+      links.forEach(([a, b]) => {{
+        const pa = pos.get(a), pb = pos.get(b);
+        if (!pa || !pb) return;
+        const cxA = pa.x + pa.w / 2, cyA = pa.y + pa.h / 2;
+        const cxB = pb.x + pb.w / 2, cyB = pb.y + pb.h / 2;
+        const vx = cxB - cxA, vy = cyB - cyA;
+        const dist = Math.hypot(vx, vy) || 1;
+        const target = (pa.w + pb.w) / 2 + 70;
+        if (dist > target) {{
+          const pull = (dist - target) * 0.08;
+          const fx = (vx / dist) * pull, fy = (vy / dist) * pull;
+          disp.get(a).dx += fx; disp.get(a).dy += fy;
+          disp.get(b).dx -= fx; disp.get(b).dy -= fy;
+        }}
+      }});
+      connIds.forEach(id => {{
+        if (floatingPositions.has(id)) return;
+        const p = pos.get(id), d = disp.get(id);
+        p.x += Math.max(-45, Math.min(45, d.dx));
+        p.y += Math.max(-45, Math.min(45, d.dy));
+      }});
+      for (let i = 0; i < connIds.length; i++) {{
+        for (let j = i + 1; j < connIds.length; j++) {{
+          const pa = pos.get(connIds[i]), pb = pos.get(connIds[j]);
+          const ox = (pa.w + pb.w) / 2 + PAD - Math.abs((pa.x + pa.w / 2) - (pb.x + pb.w / 2));
+          const oy = (pa.h + pb.h) / 2 + PAD - Math.abs((pa.y + pa.h / 2) - (pb.y + pb.h / 2));
+          if (ox > 0 && oy > 0) {{
+            if (ox < oy) {{
+              const sgn = (pa.x + pa.w / 2) <= (pb.x + pb.w / 2) ? -1 : 1;
+              pa.x += sgn * ox * 0.5; pb.x -= sgn * ox * 0.5;
+            }} else {{
+              const sgn = (pa.y + pa.h / 2) <= (pb.y + pb.h / 2) ? -1 : 1;
+              pa.y += sgn * oy * 0.5; pb.y -= sgn * oy * 0.5;
+            }}
+          }}
+        }}
+      }}
+    }}
+  }}
+
+  let minX = Infinity, minY = Infinity, maxClusterX = 40;
+  connIds.forEach(id => {{ const p = pos.get(id); minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); }});
+  if (connIds.length) {{
+    connIds.forEach(id => {{
+      const p = pos.get(id);
+      if (!floatingPositions.has(id)) {{ p.x = p.x - minX + 30; p.y = p.y - minY + 30; }}
+      maxClusterX = Math.max(maxClusterX, p.x + p.w + 70);
+    }});
+  }}
+
+  const isoCols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(Math.max(isoIds.length, 1)))));
+  let isoY = 30, isoRowMax = 0, isoCol = 0;
+  isoIds.forEach(id => {{
+    const s = sizes.get(id);
+    const cached = floatingPositions.get(id);
+    if (cached) {{
+      pos.set(id, {{ ...cached, w: s.w, h: s.h }});
+    }} else {{
+      const x = maxClusterX + isoCol * (CELL_W + PAD);
+      pos.set(id, {{ x, y: isoY, w: s.w, h: s.h }});
+      isoRowMax = Math.max(isoRowMax, s.h);
+      isoCol++;
+      if (isoCol >= isoCols) {{ isoCol = 0; isoY += isoRowMax + PAD; isoRowMax = 0; }}
+    }}
+  }});
+
+  pos.forEach((v, k) => floatingPositions.set(k, v));
+  return pos;
+}}
+
+function renderGlobalMap() {{
+  const ids = Object.keys(GRAPH.modules).sort().filter(modMatchesFilter);
+  const NODE_H = 22, NODE_GAP = 4, HDR_H = 30;
+  const cellPos = computeFloatingLayout(ids);
+  const nodePos = new Map();
+  let maxX = 800, maxY = 500;
+
+  ids.forEach(mid => {{
+    const cp = cellPos.get(mid);
+    maxX = Math.max(maxX, cp.x + cp.w + 40);
+    maxY = Math.max(maxY, cp.y + cp.h + 40);
+    GRAPH.modules[mid].symbols.slice(0, 28).forEach((s, idx) => {{
+      nodePos.set(`${{mid}}::${{s.name}}`, {{ x: cp.x + 8, y: cp.y + HDR_H + idx * (NODE_H + NODE_GAP), w: cp.w - 16, h: NODE_H, sym: s, mod: mid }});
+    }});
+  }});
+  contentW = maxX; contentH = maxY;
+
   const activeSet = new Set();
   const inEdges = new Set(), outEdges = new Set();
   if (selectedNodeKey) {{
@@ -1047,16 +1221,6 @@ function renderGlobalMap() {{
   }}
 
   let svg = "";
-  // Directory swimlane backgrounds
-  let laneY = 20;
-  for (const [dir, modIds] of byDir.entries()) {{
-    const ys = modIds.map(id => cellPos.get(id).y), yEnd = Math.max(...modIds.map(id => cellPos.get(id).y + cellPos.get(id).h));
-    const topY = Math.min(...ys) - 32;
-    svg += `<rect x="10" y="${{topY}}" width="${{maxX - 20}}" height="${{yEnd - topY + 14}}" rx="10" fill="#f8fafc" stroke="#e2e8f0" />`;
-    svg += `<text x="22" y="${{topY + 20}}" font-size="12" font-weight="700" fill="#334155">${{esc(dir)}} (${{modIds.length}})</text>`;
-  }}
-
-  // File cells + nested method nodes
   ids.forEach(mid => {{
     const m = GRAPH.modules[mid];
     const cp = cellPos.get(mid);
@@ -1067,7 +1231,7 @@ function renderGlobalMap() {{
     const hdrFill = isOrphMod ? "#fff1f2" : (m.is_root ? "#ecfdf5" : "#f1f5f9");
     const shortName = mid.split("/").slice(-1)[0];
 
-    svg += `<g class="node-rect ${{cellDim}}" style="cursor:pointer" onclick="focusNode('${{mid}}')">`;
+    svg += `<g class="node-rect ${{cellDim}}" style="cursor:grab" onmousedown="startCellDrag(event,'${{mid}}')" onclick="focusNode('${{mid}}')">`;
     svg += `<rect x="${{cp.x}}" y="${{cp.y}}" width="${{cp.w}}" height="${{cp.h}}" rx="8" fill="#ffffff" stroke="${{stroke}}" stroke-width="1.5" ${{dash}}/>`;
     svg += `<rect x="${{cp.x}}" y="${{cp.y}}" width="${{cp.w}}" height="24" rx="8" fill="${{hdrFill}}"/>`;
     svg += `<text x="${{cp.x+10}}" y="${{cp.y+16}}" font-size="11" font-weight="700" fill="#0f172a">${{esc(shortName)}}</text>`;
@@ -1090,33 +1254,75 @@ function renderGlobalMap() {{
     }});
   }});
 
-  // Method-to-method call linkages
   METHOD_LINKS.forEach((lk, idx) => {{
     const fp = nodePos.get(`${{lk.fromMod}}::${{lk.fromSym}}`);
     const tp = nodePos.get(`${{lk.toMod}}::${{lk.toSym}}`);
     if (!fp || !tp) return;
     const isIn = inEdges.has(idx), isOut = outEdges.has(idx);
     if (selectedNodeKey && !isIn && !isOut) return;
-    const x1 = fp.x + fp.w, y1 = fp.y + fp.h / 2, x2 = tp.x, y2 = tp.y + tp.h / 2;
-    const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+    if (!selectedNodeKey && !showBgEdges) return;
+    let x1, x2, c1x, c2x;
+    const y1 = fp.y + fp.h / 2, y2 = tp.y + tp.h / 2;
+    if (fp.x + fp.w <= tp.x) {{
+      x1 = fp.x + fp.w; x2 = tp.x;
+      const dx = Math.max(30, (x2 - x1) * 0.45);
+      c1x = x1 + dx; c2x = x2 - dx;
+    }} else if (tp.x + tp.w <= fp.x) {{
+      x1 = fp.x; x2 = tp.x + tp.w;
+      const dx = Math.max(30, (x1 - x2) * 0.45);
+      c1x = x1 - dx; c2x = x2 + dx;
+    }} else {{
+      x1 = fp.x + fp.w; x2 = tp.x + tp.w;
+      const arc = 48;
+      c1x = x1 + arc; c2x = x2 + arc;
+    }}
     const col = isIn ? "#2563eb" : (isOut ? "#059669" : "#94a3b8");
-    const op = selectedNodeKey ? 0.92 : 0.25;
+    const op = selectedNodeKey ? 0.92 : 0.22;
     const sw = selectedNodeKey ? 2 : 1.1;
     const mk = isIn ? "url(#arrow-in)" : (isOut ? "url(#arrow-out)" : "url(#arrow)");
-    svg += `<path d="M ${{x1}} ${{y1}} C ${{x1+dx}} ${{y1}}, ${{x2-dx}} ${{y2}}, ${{x2}} ${{y2}}" fill="none" stroke="${{col}}" stroke-width="${{sw}}" stroke-opacity="${{op}}" marker-end="${{mk}}"/>`;
+    svg += `<path d="M ${{x1}} ${{y1}} C ${{c1x}} ${{y1}}, ${{c2x}} ${{y2}}, ${{x2}} ${{y2}}" fill="none" stroke="${{col}}" stroke-width="${{sw}}" stroke-opacity="${{op}}" marker-end="${{mk}}"/>`;
   }});
 
   document.getElementById("viewport").innerHTML = svg;
 }}
 
+function buildDynamicSequence(modId, symName) {{
+  const m = GRAPH.modules[modId];
+  if (!m) return null;
+  const startSym = symName || (m.symbols.find(s => METHOD_LINKS.some(l => l.fromMod === modId && l.fromSym === s.name)) || m.symbols[0] || {{}}).name || "";
+  const participants = [modId], steps = [], visited = new Set();
+  function walk(cm, cs, d) {{
+    if (d >= 3 || steps.length >= 35) return;
+    visited.add(`${{cm}}::${{cs}}`);
+    METHOD_LINKS.filter(l => l.fromMod === cm && (!cs || l.fromSym === cs)).forEach(l => {{
+      if (!participants.includes(l.toMod)) participants.push(l.toMod);
+      const tgtSym = (GRAPH.modules[l.toMod]?.symbols || []).find(s => s.name === l.toSym);
+      const tl = tgtSym ? `L${{tgtSym.start_line}}-L${{tgtSym.end_line}}` : `L${{l.line}}`;
+      const cyc = visited.has(`${{l.toMod}}::${{l.toSym}}`);
+      steps.push({{ from: cm, to: l.toMod, caller: l.fromSym, callee: l.toSym, line: l.line, target_lines: tl, cycle: cyc }});
+      if (!cyc) walk(l.toMod, l.toSym, d + 1);
+    }});
+  }}
+  walk(modId, startSym, 0);
+  return {{ entry: `${{modId}}${{startSym ? ':' + startSym : ''}}`, participants, steps }};
+}}
+
+function openSequenceFor(modId, symName) {{
+  const existingIdx = FLOWS.findIndex(f => f.entry === `${{modId}}:${{symName}}` || (!symName && f.entry.startsWith(`${{modId}}:`)));
+  if (existingIdx >= 0) {{ customSeqFlow = null; flowIdx = existingIdx; }}
+  else {{ customSeqFlow = buildDynamicSequence(modId, symName); }}
+  activeTab = "seq";
+  document.querySelectorAll(".tabs button.pill").forEach(b => b.classList.toggle("active", b.dataset.tab === "seq"));
+  renderStage(); fitToScreen();
+}}
+
 function renderSequenceTab() {{
-  if (!FLOWS.length) {{
+  const f = customSeqFlow || FLOWS[Math.min(flowIdx, Math.max(FLOWS.length - 1, 0))];
+  if (!f || !f.steps.length) {{
     contentW = 600; contentH = 200;
-    document.getElementById("viewport").innerHTML = `<text x="40" y="60" fill="#64748b" font-size="14">No multi-step entrypoint call flows discovered.</text>`;
+    document.getElementById("viewport").innerHTML = `<text x="40" y="60" fill="#64748b" font-size="14">No outgoing call steps found for this selection. Pick a flow from the dropdown above.</text>`;
     return;
   }}
-  flowIdx = Math.min(flowIdx, FLOWS.length - 1);
-  const f = FLOWS[flowIdx];
   const pPos = Object.fromEntries(f.participants.map((p, i) => [p, 120 + i * 230]));
   contentW = Math.max(700, f.participants.length * 230 + 60);
   contentH = Math.max(320, 110 + f.steps.length * 42);
@@ -1141,48 +1347,66 @@ function renderSequenceTab() {{
 function renderClassTab() {{
   const ids = Object.keys(GRAPH.modules).sort().filter(modMatchesFilter);
   const cards = [];
+  classPositions.clear();
   ids.forEach(mid => {{
     const m = GRAPH.modules[mid];
     const clss = m.symbols.filter(s => s.kind === "class");
-    clss.forEach(c => {{
-      const meths = m.symbols.filter(s => s.kind === "method" && s.name.startsWith(`${{c.name}}.`));
-      cards.push({{mod: mid, cls: c, methods: meths}});
-    }});
+    if (clss.length) {{
+      clss.forEach(c => {{
+        const meths = m.symbols.filter(s => s.kind === "method" && s.name.startsWith(`${{c.name}}.`));
+        cards.push({{ mod: mid, key: `${{mid}}::${{c.name}}`, title: c.name, stereotype: "class", bases: c.bases || [], methods: meths }});
+      }});
+    }} else if (m.symbols.length) {{
+      cards.push({{ mod: mid, key: mid, title: mid.split("/").slice(-1)[0], stereotype: "module", bases: [], methods: m.symbols }});
+    }}
   }});
   if (!cards.length) {{
     contentW = 600; contentH = 200;
-    document.getElementById("viewport").innerHTML = `<text x="40" y="60" fill="#64748b" font-size="14">No classes match current filter.</text>`;
+    document.getElementById("viewport").innerHTML = `<text x="40" y="60" fill="#64748b" font-size="14">No classes or module symbols match current filter.</text>`;
     return;
   }}
-  const COLS = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(cards.length))));
-  const W = 250, GAP = 28;
-  const pos = new Map();
+  const COLS = Math.max(2, Math.min(5, Math.ceil(Math.sqrt(cards.length))));
+  const W = 260, GAP = 28;
+  const posByName = new Map();
   let rowY = 24, rowMax = 0, col = 0, maxX = 800;
-  cards.forEach((item, idx) => {{
-    const h = 44 + Math.max(1, item.methods.length) * 20 + 12;
+  cards.forEach(item => {{
+    const shown = item.methods.slice(0, 24);
+    const h = 48 + Math.max(1, shown.length) * 20 + 14;
     const x = 24 + col * (W + GAP), y = rowY;
-    pos.set(item.cls.name, {{x, y, w: W, h, item}});
+    const box = {{ x, y, w: W, h, item, shown }};
+    posByName.set(item.title, box);
+    classPositions.set(item.key, box);
+    if (!classPositions.has(item.mod)) classPositions.set(item.mod, box);
     rowMax = Math.max(rowMax, h);
     maxX = Math.max(maxX, x + W + 40);
     col++;
     if (col >= COLS) {{ col = 0; rowY += rowMax + GAP; rowMax = 0; }}
   }});
   contentW = maxX; contentH = rowY + rowMax + 30;
+  const selMod = selectedNodeKey ? selectedNodeKey.split("::")[0] : null;
   let svg = "";
-  for (const [cname, p] of pos.entries()) {{
-    const c = p.item.cls;
-    svg += `<g style="cursor:pointer" onclick="focusNode('${{p.item.mod}}::${{cname}}')">`;
-    svg += `<rect x="${{p.x}}" y="${{p.y}}" width="${{p.w}}" height="${{p.h}}" rx="8" fill="#fff" stroke="#4f46e5" stroke-width="1.5"/>`;
-    svg += `<rect x="${{p.x}}" y="${{p.y}}" width="${{p.w}}" height="32" rx="8" fill="#eef2ff"/>`;
-    svg += `<text x="${{p.x+10}}" y="${{p.y+20}}" font-size="12" font-weight="700" fill="#312e81">${{esc(cname)}}</text>`;
-    p.item.methods.forEach((m, i) => {{
-      const my = p.y + 48 + i * 20;
-      svg += `<text x="${{p.x+10}}" y="${{my}}" font-size="11" fill="#1e293b">+ ${{esc(m.name.split(".").slice(1).join("."))}}() <tspan fill="#64748b">L${{m.start_line}}</tspan></text>`;
+  for (const item of cards) {{
+    const p = classPositions.get(item.key);
+    const isSel = selectedNodeKey && (selectedNodeKey === item.key || selMod === item.mod || selectedNodeKey.startsWith(item.key + "::"));
+    const dim = selectedNodeKey && !isSel ? "dimmed" : "";
+    const isCls = item.stereotype === "class";
+    const brd = isSel ? "#2563eb" : (isCls ? "#4f46e5" : "#0284c7");
+    const hdr = isSel ? "#dbeafe" : (isCls ? "#eef2ff" : "#f0f9ff");
+    const sw = isSel ? 3 : 1.5;
+    svg += `<g class="node-rect ${{dim}}" style="cursor:pointer" onclick="focusNode('${{item.key}}')">`;
+    svg += `<rect x="${{p.x}}" y="${{p.y}}" width="${{p.w}}" height="${{p.h}}" rx="8" fill="#fff" stroke="${{brd}}" stroke-width="${{sw}}"/>`;
+    svg += `<rect x="${{p.x}}" y="${{p.y}}" width="${{p.w}}" height="36" rx="8" fill="${{hdr}}"/>`;
+    svg += `<text x="${{p.x+10}}" y="${{p.y+13}}" font-size="9.5" fill="#64748b">&lt;&lt;${{item.stereotype}}&gt;&gt;</text>`;
+    svg += `<text x="${{p.x+10}}" y="${{p.y+28}}" font-size="12" font-weight="700" fill="#0f172a">${{esc(item.title.slice(0, 28))}}</text>`;
+    p.shown.forEach((m, i) => {{
+      const my = p.y + 52 + i * 20;
+      const mlabel = m.name.includes(".") ? m.name.split(".").slice(1).join(".") : m.name;
+      svg += `<text x="${{p.x+10}}" y="${{my}}" font-size="11" fill="#1e293b">+ ${{esc(mlabel.slice(0, 24))}}() <tspan fill="#64748b">L${{m.start_line}}</tspan></text>`;
     }});
     svg += `</g>`;
-    (c.bases || []).forEach(b => {{
-      if (pos.has(b)) {{
-        const bp = pos.get(b);
+    item.bases.forEach(b => {{
+      if (posByName.has(b)) {{
+        const bp = posByName.get(b);
         svg += `<line x1="${{p.x+p.w/2}}" y1="${{p.y}}" x2="${{bp.x+bp.w/2}}" y2="${{bp.y+bp.h}}" stroke="#4f46e5" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)"/>`;
       }}
     }});
@@ -1193,7 +1417,7 @@ function renderClassTab() {{
 function renderStage() {{
   const extras = document.getElementById("tabExtras");
   if (activeTab === "seq") {{
-    extras.innerHTML = FLOWS.length ? `<select onchange="flowIdx=Number(this.value);renderStage();fitToScreen()">${{FLOWS.map((f,i)=>`<option value="${{i}}" ${{i===flowIdx?'selected':''}}>${{esc(f.entry)}} (${{f.steps.length}})</option>`).join("")}}</select>` : "";
+    extras.innerHTML = FLOWS.length ? `<select onchange="customSeqFlow=null;flowIdx=Number(this.value);renderStage();fitToScreen()">${{FLOWS.map((f,i)=>`<option value="${{i}}" ${{!customSeqFlow && i===flowIdx?'selected':''}}>${{esc(f.entry)}} (${{f.steps.length}})</option>`).join("")}}</select>` : "";
     renderSequenceTab();
   }} else if (activeTab === "cls") {{
     extras.innerHTML = "";
@@ -1217,12 +1441,15 @@ function renderInspector() {{
   const callers = METHOD_LINKS.filter(l => l.toMod === mid && (!symName || l.toSym === symName));
   const callees = METHOD_LINKS.filter(l => l.fromMod === mid && (!symName || l.fromSym === symName));
   const lnk = (arr, isCaller) => arr.slice(0, 20).map(l => `<div><a class="link" onclick="focusNode('${{isCaller?l.fromMod+'::'+l.fromSym:l.toMod+'::'+l.toSym}}')">${{esc(isCaller?l.fromMod+':'+l.fromSym:l.toMod+':'+l.toSym)}}</a> <span style="color:var(--muted)">L${{l.line}}</span></div>`).join("") || "<span style='color:var(--muted)'>None</span>";
+  const flags = getTriageFlags(mid);
+  const badgeHtml = flags.map(f => `<span class="badge b-fix">${{f}}</span>`).join(" ") + (m.is_root ? ' <span class="badge b-root">root</span>' : '');
   el.innerHTML = `
     <div class="card">
-      <div style="font-size:11px;color:var(--muted)">${{esc(mid)}}</div>
+      <div style="font-size:11px;color:var(--muted)">${{esc(mid)}} ${{badgeHtml}}</div>
       <h3 style="margin:4px 0 8px 0;font-size:15px;">${{esc(sym ? sym.name : mid)}}</h3>
       ${{sym ? `<div><code>L${{sym.start_line}}-L${{sym.end_line}}</code> • ${{sym.kind}}</div>` : `<div>${{m.lines}} lines • ${{m.language}}</div>`}}
       <p>${{esc(sym ? sym.docstring : m.docstring) || "<em style='color:var(--muted)'>No docstring</em>"}}</p>
+      <button class="pill" onclick="openSequenceFor('${{mid}}','${{sym ? sym.name : ''}}')">View Sequence Flow</button>
     </div>
     <div class="card"><strong>Incoming Callers (${{callers.length}})</strong><div style="margin-top:6px;">${{lnk(callers, true)}}</div></div>
     <div class="card"><strong>Outgoing Calls (${{callees.length}})</strong><div style="margin-top:6px;">${{lnk(callees, false)}}</div></div>`;
@@ -1230,12 +1457,29 @@ function renderInspector() {{
 
 function renderAll() {{ renderSidebar(); renderStage(); fitToScreen(); renderInspector(); }}
 
-// Pan & wheel zoom
+// Pan, floating cell drag & wheel zoom
 const wrap = document.getElementById("stageWrap");
-let dragging = false, sx = 0, sy = 0;
+let dragging = false, sx = 0, sy = 0, dragCell = null, cellStart = null;
+function startCellDrag(e, mid) {{
+  e.stopPropagation();
+  const p = floatingPositions.get(mid);
+  if (!p) return;
+  dragCell = mid;
+  cellStart = {{ mx: e.clientX, my: e.clientY, x: p.x, y: p.y }};
+}}
 wrap.onmousedown = e => {{ if (e.target.closest("g[onclick]")) return; dragging = true; sx = e.clientX - panX; sy = e.clientY - panY; }};
-window.onmousemove = e => {{ if (!dragging) return; panX = e.clientX - sx; panY = e.clientY - sy; applyTransform(); }};
-window.onmouseup = () => {{ dragging = false; }};
+window.onmousemove = e => {{
+  if (dragCell && cellStart) {{
+    const p = floatingPositions.get(dragCell);
+    p.x = cellStart.x + (e.clientX - cellStart.mx) / zoom;
+    p.y = cellStart.y + (e.clientY - cellStart.my) / zoom;
+    renderStage();
+    return;
+  }}
+  if (!dragging) return;
+  panX = e.clientX - sx; panY = e.clientY - sy; applyTransform();
+}};
+window.onmouseup = () => {{ dragging = false; dragCell = null; cellStart = null; }};
 wrap.onwheel = e => {{ e.preventDefault(); const f = e.deltaY < 0 ? 1.12 : 0.89; zoomBy(f); }};
 
 document.querySelectorAll(".filters button.pill").forEach(b => b.onclick = () => {{

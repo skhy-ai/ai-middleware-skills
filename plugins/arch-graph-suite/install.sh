@@ -8,7 +8,7 @@ if [[ "${1:-}" == "--all-ides" ]]; then
   ALL_IDES=true
 fi
 
-# 1. Install full self-sustained Antigravity plugin
+# 1. Install full self-sustained Antigravity plugin (no duplicate copies in ~/.agents/skills)
 rm -rf "$PLUGIN_DEST"
 mkdir -p "$PLUGIN_DEST"
 for item in plugin.json README.md rules skills; do
@@ -18,19 +18,17 @@ for item in plugin.json README.md rules skills; do
 done
 echo "[OK] Installed self-sustained Antigravity plugin to $PLUGIN_DEST"
 
-# 2. Sync bundled skills so sibling ../ references resolve cleanly
-SKILL_ROOTS=("$HOME/.agents/skills")
+# 2. Optional: sync bundled skills to other agent CLIs / IDEs only when --all-ides is passed
 if [ "$ALL_IDES" = true ]; then
-  SKILL_ROOTS+=("$HOME/.claude/skills" "$HOME/.codeium/windsurf/skills" "$HOME/.cursor/skills")
-fi
-
-for root in "${SKILL_ROOTS[@]}"; do
-  mkdir -p "$root"
-  for skill_dir in "$BUNDLE_ROOT"/skills/*; do
-    [ -d "$skill_dir" ] || continue
-    name="$(basename "$skill_dir")"
-    rm -rf "$root/$name"
-    cp -r "$skill_dir" "$root/$name"
+  SKILL_ROOTS=("$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codeium/windsurf/skills" "$HOME/.cursor/skills")
+  for root in "${SKILL_ROOTS[@]}"; do
+    mkdir -p "$root"
+    for skill_dir in "$BUNDLE_ROOT"/skills/*; do
+      [ -d "$skill_dir" ] || continue
+      name="$(basename "$skill_dir")"
+      rm -rf "$root/$name"
+      cp -r "$skill_dir" "$root/$name"
+    done
+    echo "[OK] Synced bundled skills to $root"
   done
-  echo "[OK] Synced bundled skills to $root"
-done
+fi

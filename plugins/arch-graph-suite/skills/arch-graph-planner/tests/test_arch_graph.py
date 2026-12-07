@@ -46,12 +46,19 @@ def _create_polyglot_repo(root: Path) -> None:
         encoding="utf-8",
     )
     (root / "app" / "main.py").write_text(
-        '"""CLI entrypoint."""\nfrom app.core import Scorer\n\n'
+        '"""CLI entrypoint."""\n\n'
         "def run() -> int:\n"
+        "    from app.core import Scorer\n"
+        "    from vidur.helper import vidur_ping\n"
         "    s = Scorer()\n"
-        "    return s.score(21)\n\n"
+        "    return s.score(21) + vidur_ping()\n\n"
         'if __name__ == "__main__":\n'
         "    run()\n",
+        encoding="utf-8",
+    )
+    (root / "packages" / "vidur" / "src" / "vidur").mkdir(parents=True)
+    (root / "packages" / "vidur" / "src" / "vidur" / "helper.py").write_text(
+        '"""Monorepo src helper."""\n\ndef vidur_ping() -> int:\n    return 1\n',
         encoding="utf-8",
     )
     (root / "app" / "dead_helper.py").write_text(
@@ -74,8 +81,13 @@ def _create_polyglot_repo(root: Path) -> None:
         "}\n",
         encoding="utf-8",
     )
-    (root / "ui" / "index.tsx").write_text(
-        "import { formatLabel } from './helper';\nexport const App = () => formatLabel('ok');\n",
+    (root / "ui" / "src" / "lib").mkdir(parents=True)
+    (root / "ui" / "src" / "lib" / "util.ts").write_text(
+        "export function aliasedHelper() { return 1; }\n",
+        encoding="utf-8",
+    )
+    (root / "ui" / "src" / "index.tsx").write_text(
+        "import { formatLabel } from '../../helper';\nimport { aliasedHelper } from '@/lib/util';\nexport const App = () => formatLabel('ok') + aliasedHelper();\n",
         encoding="utf-8",
     )
     (root / "services" / "worker.go").write_text(
@@ -100,6 +112,10 @@ def test_polyglot_methods_sequence_class_and_explorer(tmp_path: Path):
     assert g["modules"]["services/engine.rs"]["language"] == "rust"
     assert g["modules"]["services/schema.sql"]["language"] == "sql"
     assert "app/dead_helper.py" in g["orphans"]["modules"]
+    # Lazy import + src/ monorepo layout + @/ alias must NOT be orphans
+    assert "app/core.py" not in g["orphans"]["modules"]
+    assert "packages/vidur/src/vidur/helper.py" not in g["orphans"]["modules"]
+    assert "ui/src/lib/util.ts" not in g["orphans"]["modules"]
 
     # Python class method & bases + JS/TS brace-balanced end_line
     q = query_graph(g, symbol="Scorer.score")
@@ -133,6 +149,13 @@ def test_polyglot_methods_sequence_class_and_explorer(tmp_path: Path):
     assert "Global Map" in html_doc
     assert "All Orphans" in html_doc
     assert "fitToScreen" in html_doc
+    assert "computeFloatingLayout" in html_doc
+    assert "startCellDrag" in html_doc
+    assert "relayoutGlobal" in html_doc
+    assert "toggleBgEdges" in html_doc
+    assert "openSequenceFor" in html_doc
+    assert "<<${{item.stereotype}}>>" not in html_doc
+    assert "&lt;&lt;${item.stereotype}&gt;&gt;" in html_doc
     assert "--bg: #ffffff" in html_doc
     assert "stage-svg" in html_doc
 
