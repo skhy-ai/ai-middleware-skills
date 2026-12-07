@@ -1,0 +1,179 @@
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from arch_graph import (
+    build_graph,
+    build_sequence_flow,
+    diff_graphs,
+    impact_analysis,
+    main as cli_main,
+    query_graph,
+    read_segment,
+    render_architecture_md,
+    render_class_diagram,
+    render_explorer_html,
+    render_flows_md,
+    search_graph,
+    summarize_graph,
+    sync_graph,
+    traverse_graph,
+)
+
+
+def _create_polyglot_repo(root: Path) -> None:
+    (root / "app").mkdir(parents=True)
+    (root / "tests").mkdir(parents=True)
+    (root / "ui").mkdir(parents=True)
+    (root / "services").mkdir(parents=True)
+
+    (root / "app" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "app" / "core.py").write_text(
+        '"""Core business helpers."""\n\n'
+        "class BaseScorer:\n"
+        '    """Base scoring interface."""\n'
+        "    def base_val(self) -> int:\n"
+        "        return 1\n\n"
+        "class Scorer(BaseScorer):\n"
+        '    """Weighted scorer."""\n'
+        "    def score(self, val: int) -> int:\n"
+        '        """Double input score."""\n'
+        "        return compute_score(val)\n\n"
+        "def compute_score(val: int) -> int:\n"
+        '    """Double input score."""\n'
+        "    return val * 2\n",
+        encoding="utf-8",
+    )
+    (root / "app" / "main.py").write_text(
+        '"""CLI entrypoint."""\nfrom app.core import Scorer\n\n'
+        "def run() -> int:\n"
+        "    s = Scorer()\n"
+        "    return s.score(21)\n\n"
+        'if __name__ == "__main__":\n'
+        "    run()\n",
+        encoding="utf-8",
+    )
+    (root / "app" / "dead_helper.py").write_text(
+        '"""Unreferenced helper module."""\n\ndef stale_fn() -> None:\n    pass\n',
+        encoding="utf-8",
+    )
+    (root / "tests" / "test_core.py").write_text(
+        "from app.core import compute_score\n\ndef test_compute():\n    assert compute_score(2) == 4\n",
+        encoding="utf-8",
+    )
+    (root / "ui" / "helper.ts").write_text(
+        "// UI formatter\n"
+        "export class Formatter {\n"
+        "  trimText(x: string) {\n"
+        "    return x.trim();\n"
+        "  }\n"
+        "}\n"
+        "export function formatLabel(x: string) {\n"
+        "  return x.trim();\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (root / "ui" / "index.tsx").write_text(
+        "import { formatLabel } from './helper';\nexport const App = () => formatLabel('ok');\n",
+        encoding="utf-8",
+    )
+    (root / "services" / "worker.go").write_text(
+        '// Go worker\npackage main\n\nfunc handleJob() {\n\tprocessItem()\n}\nfunc processItem() {}\nfunc main() {\n\thandleJob()\n}\n',
+        encoding="utf-8",
+    )
+    (root / "services" / "engine.rs").write_text(
+        "// Rust engine\npub struct Engine {\n    id: i32,\n}\npub fn boot_engine() -> i32 {\n    42\n}\n",
+        encoding="utf-8",
+    )
+    (root / "services" / "schema.sql").write_text(
+        "-- DB schema\nCREATE TABLE IF NOT EXISTS jobs (id INT PRIMARY KEY);\n",
+        encoding="utf-8",
+    )
+
+
+def test_polyglot_methods_sequence_class_and_explorer(tmp_path: Path):
+    _create_polyglot_repo(tmp_path)
+    g = build_graph(tmp_path)
+
+    assert g["modules"]["services/worker.go"]["language"] == "go"
+    assert g["modules"]["services/engine.rs"]["language"] == "rust"
+    assert g["modules"]["services/schema.sql"]["language"] == "sql"
+    assert "app/dead_helper.py" in g["orphans"]["modules"]
+
+    # Python class method & bases + JS/TS brace-balanced end_line
+    q = query_graph(g, symbol="Scorer.score")
+    assert q["count"] == 1
+    assert q["matches"][0]["symbols"][0]["kind"] == "method"
+    assert q["matches"][0]["symbols"][0]["start_line"] == 10
+
+    ts_q = query_graph(g, module="ui/helper.ts")
+    ts_syms = {s["name"]: s for s in ts_q["matches"][0]["symbols"]}
+    assert ts_syms["Formatter"]["end_line"] == 6
+    assert ts_syms["Formatter.trimText"]["kind"] == "method"
+
+    # UML sequence diagram & classDiagram
+    seq = build_sequence_flow(g, "app/main.py:run", depth=3)
+    assert "sequenceDiagram" in seq["mermaid"]
+    assert any(st["callee"] == "Scorer.score" for st in seq["steps"])
+    assert any(st["callee"] == "compute_score" for st in seq["steps"])
+
+    flows_md = render_flows_md(g)
+    assert "sequenceDiagram" in flows_md
+
+    cls_md = render_class_diagram(g, node="app/core.py")
+    assert "BaseScorer <|-- Scorer" in cls_md
+    assert "+score()" in cls_md
+
+    # Summary & 3-tab HTML explorer
+    assert "Top Hubs" in summarize_graph(g)
+    html_doc = render_explorer_html(g)
+    assert "Sequence Flows (UML)" in html_doc
+    assert "Class Diagram (UML)" in html_doc
+    assert "Global Map" in html_doc
+    assert "All Orphans" in html_doc
+    assert "fitToScreen" in html_doc
+    assert "--bg: #ffffff" in html_doc
+    assert "stage-svg" in html_doc
+
+
+def test_incremental_sync_and_read_segment_fallback(tmp_path: Path):
+    _create_polyglot_repo(tmp_path)
+    g_path = tmp_path / "docs" / "architecture" / "graph.json"
+    g_path.parent.mkdir(parents=True)
+    g = build_graph(tmp_path)
+    g_path.write_text(json.dumps(g, indent=2), encoding="utf-8")
+
+    # Clean repo -> no-op
+    res_clean = sync_graph(tmp_path, g_path)
+    assert res_clean["status"] == "up_to_date"
+    assert res_clean["reindexed"] == 0
+
+    # Modify 1 file -> reindex only that 1 file
+    (tmp_path / "app" / "dead_helper.py").write_text(
+        '"""Updated helper."""\n\ndef stale_fn() -> int:\n    return 7\n',
+        encoding="utf-8",
+    )
+    res_dirty = sync_graph(tmp_path, g_path)
+    assert res_dirty["status"] == "updated"
+    assert res_dirty["reindexed"] == 1
+    assert res_dirty["changed_modules"] == ["app/dead_helper.py"]
+
+    # read-segment by symbol and direct fallback with max_lines cap
+    seg_sym = read_segment(tmp_path, graph=g, symbol="Scorer.score")
+    assert "def score" in seg_sym["content"]
+    assert seg_sym["start_line"] == 10
+
+    seg_fb = read_segment(tmp_path, file_rel="services/schema.sql", start=1, end=10, max_lines=1)
+    assert seg_fb["truncated"] is True
+    assert seg_fb["start_line"] == 1
+    assert seg_fb["end_line"] == 1
+
+
+def test_cli_sync_sequence_and_read_segment(tmp_path: Path):
+    _create_polyglot_repo(tmp_path)
+    g_path = tmp_path / "docs" / "architecture" / "graph.json"
+    assert cli_main(["sync", "--repo", str(tmp_path), "--output", str(g_path), "--arch-doc", str(tmp_path / "docs/architecture/ARCHITECTURE.md"), "--flows-doc", str(tmp_path / "docs/architecture/FLOWS.md"), "--html", str(tmp_path / "docs/architecture/explorer.html")]) == 0
+    assert cli_main(["sync", "--repo", str(tmp_path), "--output", str(g_path), "--arch-doc", "", "--flows-doc", "", "--html", ""]) == 0
+    assert cli_main(["sequence", "--graph", str(g_path), "--entry", "run", "--format", "mermaid"]) == 0
+    assert cli_main(["read-segment", "--repo", str(tmp_path), "--graph", str(g_path), "--symbol", "compute_score"]) == 0

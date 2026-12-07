@@ -1,0 +1,10 @@
+{
+  "name": "arch-graph-suite",
+  "version": "1.0.0",
+  "description": "Token-efficient polyglot architecture graph, UML sequence/class explorer, graph-guided Fix vs. Do-Not-Fix triage, and 5-axis code review suite.",
+  "suggestedPrompts": [
+    "Initialize the polyglot architecture graph and interactive explorer for this repo",
+    "Plan this feature using the architecture graph and exact method line ranges",
+    "Run graph-guided code review triage and pass Fix targets to code-review-and-quality"
+  ]
+}

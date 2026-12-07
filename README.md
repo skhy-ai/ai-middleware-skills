@@ -46,3 +46,21 @@ You can also browse all available tools and copy install commands on the AI Midd
 | `commerce-marketplace-checkout` | Web & Growth | `aimiddleware skills install commerce-marketplace-checkout` |
 | `docs-hub-and-pdf-viewer` | Docs & Pitch | `aimiddleware skills install docs-hub-and-pdf-viewer` |
 | `supabase-auth-email-migration` | Security & Ops | `aimiddleware skills install supabase-auth-email-migration` |
+| `arch-graph-init` | CLI & Ops | `aimiddleware skills install arch-graph-init` |
+| `arch-graph-planner` | CLI & Ops | `aimiddleware skills install arch-graph-planner` |
+| `arch-graph-review` | CLI & Ops | `aimiddleware skills install arch-graph-review` |
+| `arch-graph-code-review-and-quality` | CLI & Ops | `aimiddleware skills install arch-graph-code-review-and-quality` |
+
+## Antigravity Plugin Bundle (`arch-graph-suite`)
+
+`plugins/arch-graph-suite/` is a self-sustained plugin bundling `arch-graph-init`, `arch-graph-planner`, `arch-graph-code-review-and-quality`, `arch-graph-review`, `planning-and-task-breakdown`, `documentation-and-adrs`, `code-review-and-quality`, and the chaining state machine (`rules/AGENTS.md`).
+
+```powershell
+# Windows
+.\plugins\arch-graph-suite\install.ps1
+```
+```bash
+# macOS / Linux
+bash ./plugins/arch-graph-suite/install.sh
+```
+See [plugins/arch-graph-suite/README.md](plugins/arch-graph-suite/README.md) for the chained stage gates and `-AllIDEs` / `--all-ides` options.
