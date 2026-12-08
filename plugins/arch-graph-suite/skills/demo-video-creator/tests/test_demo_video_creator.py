@@ -48,6 +48,44 @@ def test_scan_repo_universal_ecosystems_and_monorepo(tmp_path):
     assert "packages/desktop" in report["sub_apps"]
     assert "packages/desktop/main.js" in report["electron_entries"]
     assert len(report["browser_steps_draft"]) >= 2
+    assert report["graph_source"] == "docs/architecture/graph.json"
+    assert report["graph_action"] == "build"
+    assert "tests/e2e/smoke.spec.ts" in report["tracked_files"]
+
+    # Second run should use incremental checksum sync and drop deleted files
+    (repo / "tests" / "e2e" / "smoke.spec.ts").unlink()
+    out_json2 = tmp_path / "scan_report_2.json"
+    res2 = subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / "scan_repo.py"), "--target", str(repo), "--output", str(out_json2)],
+        capture_output=True,
+        text=True,
+    )
+    assert res2.returncode == 0, res2.stderr
+    report2 = json.loads(out_json2.read_text(encoding="utf-8"))
+    assert report2["graph_action"] == "sync"
+    assert "tests/e2e/smoke.spec.ts" not in report2["tracked_files"]
+    assert report2["architecture_context"]["architecture_doc"] == "docs/architecture/ARCHITECTURE.md"
+    assert any(s["id"] == "architecture-walkthrough" for s in report2["proposed_scenes"])
+
+
+def test_scan_repo_fails_loudly_when_arch_graph_missing(tmp_path):
+    repo = tmp_path / "plain_repo"
+    repo.mkdir()
+    out_json = tmp_path / "fail_report.json"
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS_DIR / "scan_repo.py"),
+            "--target", str(repo),
+            "--output", str(out_json),
+            "--arch-graph-script", str(tmp_path / "missing_arch_graph.py"),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 1
+    assert "arch-graph-suite dependency missing" in res.stderr
+    assert not out_json.exists()
 
 
 def test_capture_cli_logs_stdin_env_cr_collapse_and_redaction(tmp_path):

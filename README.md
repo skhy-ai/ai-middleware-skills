@@ -1,6 +1,6 @@
 # AI Middleware Skills (`skhy-ai/ai-middleware-skills`)
 
-Official agentic skills repository for **AI Middleware** (`aimiddleware`), **Demo Video Creator**, and **Scientific & Domain** workflows.
+Official agentic skills repository for **AI Middleware** (`aimiddleware`), **Architecture Graph & E2E Suite** (`arch-graph-suite`), **Demo Video Creator**, and **Scientific & Domain** workflows.
 
 ## Install Any Skill via AI Middleware CLI
 
@@ -11,6 +11,7 @@ aimiddleware skills install <skill-name>
 For example:
 
 ```bash
+aimiddleware skills install arch-graph-init
 aimiddleware skills install demo-video-creator
 aimiddleware skills install aimiddleware-setup-and-tiers
 aimiddleware skills install scientific-drug-discovery
@@ -18,42 +19,92 @@ aimiddleware skills install scientific-drug-discovery
 
 You can also browse all available tools and copy install commands on the AI Middleware Landing Page (`/tools`).
 
-## Included Skills
+## Skill Groups: Independent vs. Dependent
 
-| Skill | Category | Install Command |
-|---|---|---|
-| `demo-video-creator` | Media & Demo | `aimiddleware skills install demo-video-creator` |
-| `cross-platform-installer` | CLI & Ops | `aimiddleware skills install cross-platform-installer` |
-| `ai-search-seo-geo` | Web & Growth | `aimiddleware skills install ai-search-seo-geo` |
-| `repo-history-sanitizer` | CLI & Ops | `aimiddleware skills install repo-history-sanitizer` |
-| `cloud-security-posture-audit` | Security & Ops | `aimiddleware skills install cloud-security-posture-audit` |
-| `i18n-theme-parity` | Web & Growth | `aimiddleware skills install i18n-theme-parity` |
-| `llm-eval-probe-architect` | AI & Eval | `aimiddleware skills install llm-eval-probe-architect` |
-| `electron-desktop-ship` | CLI & Ops | `aimiddleware skills install electron-desktop-ship` |
-| `repo-to-whitepaper-pitch` | Docs & Pitch | `aimiddleware skills install repo-to-whitepaper-pitch` |
-| `geospatial-3d-simulator` | Scientific & Domain | `aimiddleware skills install geospatial-3d-simulator` |
-| `aimiddleware-setup-and-tiers` | CLI & Ops | `aimiddleware skills install aimiddleware-setup-and-tiers` |
-| `aimiddleware-network-firewall` | CLI & Ops | `aimiddleware skills install aimiddleware-network-firewall` |
-| `aimiddleware-vault-and-keys` | CLI & Ops | `aimiddleware skills install aimiddleware-vault-and-keys` |
-| `aimiddleware-recipes-and-data` | CLI & Ops | `aimiddleware skills install aimiddleware-recipes-and-data` |
-| `aimiddleware-hub-chat-mcp` | CLI & Ops | `aimiddleware skills install aimiddleware-hub-chat-mcp` |
-| `scientific-drug-discovery` | Scientific & Domain | `aimiddleware skills install scientific-drug-discovery` |
-| `scientific-deep-research` | Scientific & Domain | `aimiddleware skills install scientific-deep-research` |
-| `scientific-orbital-mechanics` | Scientific & Domain | `aimiddleware skills install scientific-orbital-mechanics` |
-| `scientific-aerodynamics-cfd` | Scientific & Domain | `aimiddleware skills install scientific-aerodynamics-cfd` |
-| `spatial-sensor-fusion` | Scientific & Domain | `aimiddleware skills install spatial-sensor-fusion` |
-| `ai-provider-gateway-routing` | AI & Eval | `aimiddleware skills install ai-provider-gateway-routing` |
-| `commerce-marketplace-checkout` | Web & Growth | `aimiddleware skills install commerce-marketplace-checkout` |
-| `docs-hub-and-pdf-viewer` | Docs & Pitch | `aimiddleware skills install docs-hub-and-pdf-viewer` |
-| `supabase-auth-email-migration` | Security & Ops | `aimiddleware skills install supabase-auth-email-migration` |
-| `arch-graph-init` | CLI & Ops | `aimiddleware skills install arch-graph-init` |
-| `arch-graph-planner` | CLI & Ops | `aimiddleware skills install arch-graph-planner` |
-| `arch-graph-review` | CLI & Ops | `aimiddleware skills install arch-graph-review` |
-| `arch-graph-code-review-and-quality` | CLI & Ops | `aimiddleware skills install arch-graph-code-review-and-quality` |
+Skills in this repository fall into **4 groups**:
+
+```mermaid
+flowchart LR
+  subgraph G1["1. Standalone Engineering & Web/Security/Scientific (Independent)"]
+    IND["Web & Growth / Security & Ops / AI & Eval / Docs & Pitch / Scientific"]
+  end
+  subgraph G2["2. AI Middleware CLI Ops (Requires aimiddleware CLI)"]
+    CLI["setup-and-tiers / network-firewall / vault-and-keys / recipes-and-data / hub-chat-mcp"]
+  end
+  subgraph G3["3. arch-graph-suite (10 Bundled Skills)"]
+    CORE["planning-and-task-breakdown / documentation-and-adrs / code-review-and-quality (Independent)"]
+    GRAPH["arch-graph-init -> arch-graph-planner -> arch-graph-review -> arch-graph-code-review-and-quality"]
+    E2E["e2e-test-scaffold-and-autofix (Independent) -.-> e2e-test-arch-review-bridge -> arch-graph-code-review-and-quality"]
+    DVC["demo-video-creator -> arch-graph-init / arch-graph-planner"]
+  end
+```
+
+### Complete Skill Inventory & Dependency Matrix
+
+#### A. Standalone Engineering, Web, Security, Eval, Docs & Scientific Skills (**Independent**)
+These skills have **no cross-skill dependencies** and can be installed and run independently on any repository:
+
+| Skill | Category | Mode | External / Runtime Requirements | Install Command |
+|---|---|---|---|---|
+| `cross-platform-installer` | CLI & Ops | **Independent** | Python / OS packagers (`makensis`, `pkgbuild`, `dpkg`) | `aimiddleware skills install cross-platform-installer` |
+| `repo-history-sanitizer` | CLI & Ops | **Independent** | `git`, Python 3.10+ | `aimiddleware skills install repo-history-sanitizer` |
+| `electron-desktop-ship` | CLI & Ops | **Independent** | Node.js, Electron, Playwright (optional) | `aimiddleware skills install electron-desktop-ship` |
+| `ai-search-seo-geo` | Web & Growth | **Independent** | Python 3.10+ | `aimiddleware skills install ai-search-seo-geo` |
+| `i18n-theme-parity` | Web & Growth | **Independent** | Python 3.10+ | `aimiddleware skills install i18n-theme-parity` |
+| `commerce-marketplace-checkout` | Web & Growth | **Independent** | None (code/audit skill) | `aimiddleware skills install commerce-marketplace-checkout` |
+| `cloud-security-posture-audit` | Security & Ops | **Independent** | Python 3.10+ | `aimiddleware skills install cloud-security-posture-audit` |
+| `supabase-auth-email-migration` | Security & Ops | **Independent** | Python 3.10+ | `aimiddleware skills install supabase-auth-email-migration` |
+| `llm-eval-probe-architect` | AI & Eval | **Independent** | Python 3.10+ | `aimiddleware skills install llm-eval-probe-architect` |
+| `ai-provider-gateway-routing` | AI & Eval | **Independent** | Python 3.10+ | `aimiddleware skills install ai-provider-gateway-routing` |
+| `repo-to-whitepaper-pitch` | Docs & Pitch | **Independent** | None (HTML/CSS/Mermaid generation) | `aimiddleware skills install repo-to-whitepaper-pitch` |
+| `docs-hub-and-pdf-viewer` | Docs & Pitch | **Independent** | Python 3.10+ | `aimiddleware skills install docs-hub-and-pdf-viewer` |
+| `geospatial-3d-simulator` | Scientific & Domain | **Independent** | None (Leaflet / Three.js guidance) | `aimiddleware skills install geospatial-3d-simulator` |
+| `scientific-drug-discovery` | Scientific & Domain | **Independent** | Python 3.10+ (RDKit optional) | `aimiddleware skills install scientific-drug-discovery` |
+| `scientific-deep-research` | Scientific & Domain | **Independent** | None (literature synthesis workflow) | `aimiddleware skills install scientific-deep-research` |
+| `scientific-orbital-mechanics` | Scientific & Domain | **Independent** | Python 3.10+ | `aimiddleware skills install scientific-orbital-mechanics` |
+| `scientific-aerodynamics-cfd` | Scientific & Domain | **Independent** | Python 3.10+ (SU2/OpenFOAM optional) | `aimiddleware skills install scientific-aerodynamics-cfd` |
+| `spatial-sensor-fusion` | Scientific & Domain | **Independent** | Python 3.10+ | `aimiddleware skills install spatial-sensor-fusion` |
+
+#### B. AI Middleware CLI Ops (**Dependent on `aimiddleware` CLI**)
+These skills can be used **independently of each other**, but require the **`aimiddleware`** CLI/runtime installed locally:
+
+| Skill | Category | Mode | Depends On | Install Command |
+|---|---|---|---|---|
+| `aimiddleware-setup-and-tiers` | CLI & Ops | **Dependent (CLI)** | `aimiddleware` CLI | `aimiddleware skills install aimiddleware-setup-and-tiers` |
+| `aimiddleware-network-firewall` | CLI & Ops | **Dependent (CLI)** | `aimiddleware` CLI | `aimiddleware skills install aimiddleware-network-firewall` |
+| `aimiddleware-vault-and-keys` | CLI & Ops | **Dependent (CLI)** | `aimiddleware` CLI | `aimiddleware skills install aimiddleware-vault-and-keys` |
+| `aimiddleware-recipes-and-data` | CLI & Ops | **Dependent (CLI)** | `aimiddleware` CLI | `aimiddleware skills install aimiddleware-recipes-and-data` |
+| `aimiddleware-hub-chat-mcp` | CLI & Ops | **Dependent (CLI)** | `aimiddleware` CLI (manages MCP servers) | `aimiddleware skills install aimiddleware-hub-chat-mcp` |
+
+#### C. `arch-graph-suite` Plugin Bundle (**10 Skills — Mixed Independent & Chained**)
+`plugins/arch-graph-suite/` bundles 10 skills plus `rules/AGENTS.md`. See [plugins/arch-graph-suite/README.md](plugins/arch-graph-suite/README.md) for the full dependency matrix and stage gates:
+
+| Skill | Mode | Depends On | Install / Path |
+|---|---|---|---|
+| `planning-and-task-breakdown` | **Independent** | None | Bundled in `plugins/arch-graph-suite/` |
+| `documentation-and-adrs` | **Independent** | None | Bundled in `plugins/arch-graph-suite/` |
+| `code-review-and-quality` | **Independent** | None | Bundled in `plugins/arch-graph-suite/` |
+| `e2e-test-scaffold-and-autofix` | **Independent** (optional bridge) | None for E2E; optional `arch-graph-suite` for `--bridge-arch-review` | `aimiddleware skills install e2e-test-scaffold-and-autofix` |
+| `arch-graph-init` | **Dependent** | `arch-graph-planner` (`arch_graph.py`), `documentation-and-adrs` | `aimiddleware skills install arch-graph-init` |
+| `arch-graph-planner` | **Dependent** | `arch-graph-init` (`graph.json`), `planning-and-task-breakdown`, `documentation-and-adrs` | `aimiddleware skills install arch-graph-planner` |
+| `arch-graph-code-review-and-quality` | **Dependent** | `arch-graph-planner` (`graph.json`), `code-review-and-quality` | `aimiddleware skills install arch-graph-code-review-and-quality` |
+| `arch-graph-review` | **Dependent** | `arch-graph-planner` (`sync`), `arch-graph-code-review-and-quality`, `documentation-and-adrs` | `aimiddleware skills install arch-graph-review` |
+| `e2e-test-arch-review-bridge` | **Dependent** | `e2e-test-scaffold-and-autofix`, `arch-graph-init`/`arch-graph-planner`, `arch-graph-code-review-and-quality` | `aimiddleware skills install e2e-test-arch-review-bridge` |
+| `demo-video-creator` | **Dependent** | `arch-graph-init`/`arch-graph-planner` (`graph.json`, `ARCHITECTURE.md`), `uv`, Playwright | `aimiddleware skills install demo-video-creator` |
+
+## Does This Require an MCP Server?
+
+**No.** None of the skills in `ai-middleware-skills` require an MCP server to download or run:
+- Skills execute **locally** using `uv`, Python 3.10+, Node.js, or the `aimiddleware` CLI.
+- `aimiddleware-hub-chat-mcp` helps you *configure and manage* MCP servers inside AI Middleware Hub, and `demo-video-creator` / `e2e-test-scaffold-and-autofix` optionally pair with `chrome-devtools-mcp` for live browser inspection.
+
+## Hosting & IP Protection Strategy (Remote MCP + Thin Client)
+
+For commercial/IP-protected distribution, separate the **thin local client** from the **proprietary execution engine**:
+1. **`ai-middleware-landing-page` (`aimiddleware.io`)**: Hosts docs, user auth, API key issuance, billing, and thin plugin/skill downloads (`public/downloads/`).
+2. **Dedicated Remote MCP Server (`mcp.aimiddleware.io`)**: Runs proprietary graph indexing, triage, evaluation, and rendering engines on a dedicated container/VM backend (e.g., Cloud Run, Fly.io, Railway, or VPS) behind a **Streamable HTTP MCP** endpoint authenticated via Bearer API key—keeping core algorithms off client machines.
 
 ## Antigravity Plugin Bundle (`arch-graph-suite`)
-
-`plugins/arch-graph-suite/` is a self-sustained plugin bundling `arch-graph-init`, `arch-graph-planner`, `arch-graph-code-review-and-quality`, `arch-graph-review`, `planning-and-task-breakdown`, `documentation-and-adrs`, `code-review-and-quality`, and the chaining state machine (`rules/AGENTS.md`).
 
 ```powershell
 # Windows

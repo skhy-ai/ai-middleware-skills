@@ -7,9 +7,9 @@
       "slug": "demo-video-creator",
       "name": "Demo Video Creator",
       "category": "Media & Demo",
-      "description": "Interactive demo video creator for CLI, Electron, and Web apps. Scans repos, runs live DOM analysis, captures real CLI logs, and records scrolling .webm demos with DOM error reports.",
-      "tags": ["playwright", "video", "cli", "dom-audit"],
-      "path": "skills/demo-video-creator",
+      "description": "Interactive demo video creator for CLI, Electron, and Web apps. Uses arch-graph-suite (docs/architecture/graph.json & ARCHITECTURE.md) for up-to-date file discovery, runs live DOM analysis, captures real CLI logs, and records scrolling .webm demos.",
+      "tags": ["playwright", "video", "cli", "dom-audit", "arch-graph-suite"],
+      "path": "plugins/arch-graph-suite/skills/demo-video-creator",
       "installCommand": "aimiddleware skills install demo-video-creator"
     },
     {
@@ -261,7 +261,7 @@
       "category": "CLI & Ops",
       "description": "Generic cross-OS (Windows, macOS, Linux) E2E test scaffolding, dependency bootstrap, structured test-failure logging (logs/test_failures.jsonl), and root-cause autofix workflow for CLI, Desktop/Electron, Web, and API repositories.",
       "tags": ["testing", "e2e", "playwright", "pytest", "cli", "autofix", "cross-platform"],
-      "path": "skills/e2e-test-scaffold-and-autofix",
+      "path": "plugins/arch-graph-suite/skills/e2e-test-scaffold-and-autofix",
       "installCommand": "aimiddleware skills install e2e-test-scaffold-and-autofix"
     },
     {
@@ -270,7 +270,7 @@
       "category": "CLI & Ops",
       "description": "Sub-skill that bridges E2E/unit test results and failure triage logs into arch-graph-code-review-and-quality, automatically running arch-graph-init if docs/architecture/graph.json is missing or incremental sync if present.",
       "tags": ["testing", "architecture", "code-review", "triage", "arch-graph"],
-      "path": "skills/e2e-test-arch-review-bridge",
+      "path": "plugins/arch-graph-suite/skills/e2e-test-arch-review-bridge",
       "installCommand": "aimiddleware skills install e2e-test-arch-review-bridge"
     }
   ]

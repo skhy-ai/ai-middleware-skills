@@ -1,12 +1,13 @@
 ---
 name: demo-video-creator
 description: >-
-  Interactive demo video creator for CLI and Web applications. Scans a local
-  directory or GitHub URL to inspect directory structure, docs, and existing
-  Playwright scripts, confirms scenes and custom Playwright steps with the user,
-  captures real CLI logs or live browser execution, and records scrolling
-  terminal or browser .webm demo videos. Compatible with Antigravity, Claude
-  Code, Windsurf, and Cursor.
+  Interactive demo video creator for CLI and Web applications. Relies on
+  arch-graph-suite (docs/architecture/graph.json & ARCHITECTURE.md) for
+  up-to-date repository file discovery and architectural scene planning,
+  confirms scenes and custom Playwright steps with the user, captures real CLI
+  logs or live browser execution, and records scrolling terminal or browser
+  .webm demo videos. Compatible with Antigravity, Claude Code, Windsurf, and
+  Cursor.
 ---
 
 # Demo Video Creator
@@ -15,7 +16,7 @@ description: >-
 
 `demo-video-creator` turns any **CLI application**, **Web application**, or **hybrid repository** into a polished, reproducible `.webm` demo video and screenshot set — without manual screen recording.
 
-1. **Scan**: Inspects a local directory or clones a GitHub URL (`--depth 1`) to map directory structure, documentation (`README.md`, `docs/`), CLI entrypoints, web dev commands, and existing Playwright specs (`*.spec.ts`, `*.spec.js`, `playwright.config.*`).
+1. **Graph-Backed Scan**: Syncs (via checksum) or builds `docs/architecture/graph.json` using `arch-graph-suite` (`../arch-graph-planner/scripts/arch_graph.py`), then reads `graph.json` for the latest tracked files instead of running expensive full-repo scans or relying on stale `scan_report.json` data. When no Playwright specs cover the app, it reads `docs/architecture/ARCHITECTURE.md` and `FLOWS.md` to guide scene planning.
 2. **Confirm**: Presents the scan summary and proposed scene list to the user, lets them choose `terminal`, `browser`, or `both`, edit/reorder scenes, set scroll-pause timing (default `3000ms`), and add extra Playwright steps before recording.
 3. **Capture & Record**:
    - **CLI Mode**: Executes confirmed CLI commands via `scripts/capture_cli_logs.py` to capture real stdout/exit codes/timings, then records a pure scrolling terminal application video using `assets/terminal_player.html` + `scripts/record_demo.mjs`.
@@ -23,6 +24,10 @@ description: >-
 
 ## Dependencies
 
+- **`arch-graph-suite`** (required):
+  - `arch-graph-init` (`../arch-graph-init/SKILL.md`) — initializes `docs/architecture/graph.json`, `ARCHITECTURE.md`, and `FLOWS.md` if missing.
+  - `arch-graph-planner` (`../arch-graph-planner/scripts/arch_graph.py`) — runs checksum-based incremental `sync` (or `build`) so `scan_repo.py` always reads the latest repository file list and fails loudly if the graph cannot be synced.
+- `uv` (required to invoke `arch_graph.py` via `uv run --no-project`)
 - `browser-testing-with-devtools` (optional, for live browser verification in IDEs with Chrome DevTools MCP)
 - Python 3.10+ (stdlib only for `scan_repo.py` and `capture_cli_logs.py`)
 - Node.js 18+ and `playwright` (`npm install playwright`)
@@ -51,12 +56,16 @@ node scripts/record_demo.mjs --mode electron --electron-entry ./dist/main.js --s
 
 ## Interactive Workflow
 
-### Step 1: Scan Target Repository
+### Step 1: Sync Architecture Graph & Scan Target Repository
 Ask the user for a **local directory path** or **GitHub URL**, then run:
 ```bash
-python scripts/scan_repo.py --target "<path-or-github-url>" --output "./demo-out/scan_report.json"
+uv run --no-project scripts/scan_repo.py --target "<path-or-github-url>" --output "./demo-out/scan_report.json"
 ```
+`scan_repo.py` automatically runs `arch_graph.py sync` (when `docs/architecture/graph.json` exists) or `arch_graph.py build` (when missing), failing loudly if `arch-graph-suite` or `uv` is unavailable.
+
 Read `./demo-out/scan_report.json` to inspect:
+- `graph_action` & `tracked_files`: `"sync"` or `"build"` status and the up-to-date file list from `docs/architecture/graph.json`
+- `architecture_context`: headings/flows from `docs/architecture/ARCHITECTURE.md` & `FLOWS.md` (used to propose scenes when `playwright_specs` is empty)
 - `app_type`: `"cli"`, `"web"`, `"hybrid"`, or `"unknown"`
 - `docs`: discovered `README.md` and `docs/*.md`
 - `cli_entrypoints`: Python `[project.scripts]`, Node `bin`, etc.

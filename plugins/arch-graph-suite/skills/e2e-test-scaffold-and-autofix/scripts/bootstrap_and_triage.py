@@ -501,6 +501,7 @@ def read_triage(repo: Path) -> Dict[str, Any]:
 
 def _resolve_arch_graph_scripts(repo: Optional[Path] = None) -> Tuple[Optional[Path], Optional[Path]]:
     roots = [
+        Path(__file__).resolve().parent.parent.parent,
         Path.home() / ".gemini" / "config" / "plugins" / "arch-graph-suite" / "skills",
         Path.home() / ".agents" / "skills",
     ]
