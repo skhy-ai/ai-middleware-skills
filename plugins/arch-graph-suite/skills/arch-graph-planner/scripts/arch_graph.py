@@ -250,11 +250,12 @@ def _parse_python_module(path: Path, rel: str) -> dict[str, Any]:
     }
 
 
-def _brace_block_end(lines: list[str], start_line: int) -> int:
+def _brace_block_end(lines: list[str], start_line: int, skip_to_arrow: bool = False) -> int:
     """Find closing brace line for a block starting at 1-based start_line."""
     depth = 0
     seen_open = False
     in_block_comment = False
+    passed_arrow = not skip_to_arrow
     for idx in range(start_line - 1, len(lines)):
         line = lines[idx]
         i = 0
@@ -285,6 +286,11 @@ def _brace_block_end(lines: list[str], start_line: int) -> int:
                 break
             if ch in ("'", '"', "`"):
                 in_str = ch
+            elif not passed_arrow:
+                if ch == "=" and nxt == ">":
+                    passed_arrow = True
+                    i += 2
+                    continue
             elif ch == "{":
                 depth += 1
                 seen_open = True
@@ -369,7 +375,8 @@ def _parse_brace_module(path: Path, rel: str, lang: str) -> dict[str, Any]:
     symbols: list[dict[str, Any]] = []
     for m in spec["class_re"].finditer(text):
         start_line = text[: m.start()].count("\n") + 1
-        end_line = _brace_block_end(lines, start_line)
+        has_arrow = "=>" in m.group(0)
+        end_line = _brace_block_end(lines, start_line, skip_to_arrow=has_arrow)
         groups = [g for g in m.groups() if g]
         if lang in ("go", "rust"):
             name = groups[0] if lang == "go" else (groups[1] if len(groups) > 1 else groups[0])
@@ -400,7 +407,8 @@ def _parse_brace_module(path: Path, rel: str, lang: str) -> dict[str, Any]:
         if not name or name in CALL_KEYWORDS:
             continue
         start_line = text[: m.start()].count("\n") + 1
-        end_line = _brace_block_end(lines, start_line)
+        has_arrow = "=>" in m.group(0)
+        end_line = _brace_block_end(lines, start_line, skip_to_arrow=has_arrow)
         owner = next((c["name"] for c in classes if c["start_line"] < start_line <= c["end_line"]), None)
         full_name = f"{owner}.{name}" if owner else name
         is_exported = m.group(0).lstrip().startswith("export ") or name in exported_names
@@ -447,6 +455,7 @@ def _parse_brace_module(path: Path, rel: str, lang: str) -> dict[str, Any]:
     return {
         "id": rel, "language": lang, "lines": len(lines), "docstring": doc,
         "raw_imports": raw_imports, "symbols": symbols,
+        "jsx_refs": sorted(jsx_handlers),
         "has_main_guard": bool(re.search(r"\bfunc\s+main\s*\(|\bfn\s+main\s*\(|\bmain\s*\(", text)),
         "has_route_decorator": False, "parse_error": None, **fp,
     }
@@ -647,6 +656,7 @@ def _finalize_graph(repo: Path, modules_map: dict[str, dict[str, Any]], custom_r
     )
     all_called = {c["target"] for m in modules_map.values() for s in m["symbols"] for c in s.get("calls", [])}
     all_called |= {c.split(".")[-1] for c in all_called if "." in c}
+    all_called |= {ref for m in modules_map.values() for ref in m.get("jsx_refs", [])}
     external_services: dict[str, list[dict[str, Any]]] = {}
     for mid, m in sorted(modules_map.items()):
         for s in m["symbols"]:
