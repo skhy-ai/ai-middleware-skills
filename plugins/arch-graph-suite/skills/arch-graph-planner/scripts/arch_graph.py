@@ -56,12 +56,20 @@ CALL_KEYWORDS = {
 }
 ROUTE_DECORATOR_HINTS = ("route", "get", "post", "put", "patch", "delete", "command", "app.", "router.", "mcp", "tool")
 CALL_TOKEN_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+METHOD_CALL_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+API_CALL_RE = re.compile(r"""\b(apiClient\.(?:get|post|put|patch|delete)|fetch)\s*(?:<[^>]*>)?\s*\(\s*[`'"]([^'"`]+)[`'"]""")
+IPC_CALL_RE = re.compile(r"""\b(ipcMain\.(?:handle|on)|ipcRenderer\.(?:invoke|send|on))\s*\(\s*['"]([^'"]+)['"]""")
+JSX_HANDLER_RE = re.compile(r"""\bon[A-Z][A-Za-z0-9_]*\s*=\s*\{\s*(?:\([^)]*\)\s*=>\s*)?([A-Za-z_][A-Za-z0-9_]*)\b""")
+JSX_COMPONENT_RE = re.compile(r"""<([A-Z][A-Za-z0-9_]*)\b""")
+EVENT_LISTENER_RE = re.compile(r"""\baddEventListener\s*\(\s*['"][^'"]+['"]\s*,\s*([A-Za-z_][A-Za-z0-9_]*)""")
+EXPORT_DEFAULT_RE = re.compile(r"""^\s*export\s+default\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?""", re.M)
+EXPORT_NAMED_RE = re.compile(r"""^\s*export\s*\{([^}]+)\}""", re.M)
 
 BRACE_LANG_SPECS: dict[str, dict[str, Any]] = {
     "js_ts": {
         "import_re": re.compile(r"""(?:import\s+(?:[^'"]+from\s+)?|export\s+[^'"]+from\s+|require\s*\()\s*['"]([^'"]+)['"]"""),
         "class_re": re.compile(r"""^\s*(?:export\s+(?:default\s+)?)?(?:abstract\s+)?(class|interface)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+(?:extends|implements)\s+([A-Za-z0-9_,\s<>]+))?""", re.M),
-        "func_re": re.compile(r"""^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(|const\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)\s*=>)""", re.M),
+        "func_re": re.compile(r"""^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^>]*>)?\s*\(|const\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=\n]+)?\s*=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=\n>]+)?\s*=>)""", re.M),
     },
     "go": {
         "import_re": re.compile(r"""^\s*(?:import\s+)?"([^"]+)" """, re.M | re.X),
@@ -316,7 +324,37 @@ def _extract_calls_in_slice(lines: list[str], start_line: int, end_line: int, ow
             if (ln, tok) not in seen:
                 seen.add((ln, tok))
                 calls.append({"target": tok, "line": ln})
+        for m in METHOD_CALL_RE.finditer(line):
+            obj, meth = m.group(1), m.group(2)
+            full_tok = f"{obj}.{meth}"
+            if meth in CALL_KEYWORDS or meth == short_own:
+                continue
+            if (ln, full_tok) not in seen:
+                seen.add((ln, full_tok))
+                calls.append({"target": full_tok, "line": ln})
     return calls
+
+
+def _extract_external_calls_in_slice(lines: list[str], start_line: int, end_line: int) -> list[dict[str, Any]]:
+    """Extract external HTTP API and Electron IPC service calls inside a symbol slice."""
+    ext: list[dict[str, Any]] = []
+    seen: set[tuple[int, str, str]] = set()
+    for ln in range(max(start_line, 1), min(end_line, len(lines)) + 1):
+        line = lines[ln - 1]
+        for m in API_CALL_RE.finditer(line):
+            caller, endpoint = m.group(1), m.group(2).split("${")[0].rstrip("/") or m.group(2)
+            method = caller.split(".")[-1].upper() if "." in caller else "FETCH"
+            key = (ln, f"API:{method}", endpoint)
+            if key not in seen:
+                seen.add(key)
+                ext.append({"kind": "api", "method": method, "target": endpoint, "line": ln})
+        for m in IPC_CALL_RE.finditer(line):
+            caller, channel = m.group(1), m.group(2)
+            key = (ln, "IPC", channel)
+            if key not in seen:
+                seen.add(key)
+                ext.append({"kind": "ipc", "method": caller, "target": channel, "line": ln})
+    return ext
 
 
 def _parse_brace_module(path: Path, rel: str, lang: str) -> dict[str, Any]:
@@ -347,6 +385,16 @@ def _parse_brace_module(path: Path, rel: str, lang: str) -> dict[str, Any]:
         classes.append(cls_rec)
         symbols.append(cls_rec)
 
+    jsx_handlers = {m.group(1) for m in JSX_HANDLER_RE.finditer(text) if m.group(1) not in CALL_KEYWORDS}
+    jsx_handlers |= {m.group(1) for m in JSX_COMPONENT_RE.finditer(text) if m.group(1) not in CALL_KEYWORDS}
+    jsx_handlers |= {m.group(1) for m in EVENT_LISTENER_RE.finditer(text) if m.group(1) not in CALL_KEYWORDS}
+    exported_names = {m.group(1) for m in EXPORT_DEFAULT_RE.finditer(text)}
+    for m in EXPORT_NAMED_RE.finditer(text):
+        for part in m.group(1).split(","):
+            tok = part.strip().split(" as ")[0].strip()
+            if tok:
+                exported_names.add(tok)
+
     for m in spec["func_re"].finditer(text):
         name = next((g for g in m.groups() if g), "")
         if not name or name in CALL_KEYWORDS:
@@ -355,12 +403,22 @@ def _parse_brace_module(path: Path, rel: str, lang: str) -> dict[str, Any]:
         end_line = _brace_block_end(lines, start_line)
         owner = next((c["name"] for c in classes if c["start_line"] < start_line <= c["end_line"]), None)
         full_name = f"{owner}.{name}" if owner else name
+        is_exported = m.group(0).lstrip().startswith("export ") or name in exported_names
+        ext_calls = _extract_external_calls_in_slice(lines, start_line, end_line)
+        decs: list[str] = []
+        if is_exported:
+            decs.append("export")
+        if name in jsx_handlers:
+            decs.append("ui_handler")
+        if ext_calls:
+            decs.append("service_call")
         symbols.append({
             "name": full_name, "kind": "method" if owner else "function",
             "start_line": start_line, "end_line": end_line,
             "docstring": _preceding_doc(lines, start_line),
             "calls": _extract_calls_in_slice(lines, start_line, end_line, full_name),
-            "decorators": [], "bases": [],
+            "external_calls": ext_calls,
+            "decorators": decs, "bases": [],
         })
 
     # Also detect class methods in JS/TS (e.g. `trimText(x: string) {`) inside class ranges
@@ -588,13 +646,31 @@ def _finalize_graph(repo: Path, modules_map: dict[str, dict[str, Any]], custom_r
         if not m["is_root"] and not m["imported_by"] and mid not in externally_called_mods
     )
     all_called = {c["target"] for m in modules_map.values() for s in m["symbols"] for c in s.get("calls", [])}
+    all_called |= {c.split(".")[-1] for c in all_called if "." in c}
+    external_services: dict[str, list[dict[str, Any]]] = {}
+    for mid, m in sorted(modules_map.items()):
+        for s in m["symbols"]:
+            for ext in s.get("external_calls", []):
+                svc_key = f"{ext['kind'].upper()} {ext['method']} {ext['target']}"
+                external_services.setdefault(svc_key, []).append({
+                    "module": mid, "symbol": s["name"], "line": ext["line"],
+                })
     orphan_symbols = [
         {"module": mid, "symbol": s["name"], "line": s["start_line"]}
         for mid, m in sorted(modules_map.items()) if not m["is_root"]
         for s in m["symbols"]
-        if s["kind"] == "function" and not s.get("decorators") and s["name"].split(".")[-1] not in all_called
+        if s["kind"] == "function"
+        and not s.get("decorators")
+        and not s.get("external_calls")
+        and s["name"].split(".")[-1] not in all_called
     ]
     missing_docs = sum(1 for m in modules_map.values() if not m["docstring"])
+    missing_symbol_docs = sum(
+        1
+        for m in modules_map.values()
+        for s in m["symbols"]
+        if not s.get("docstring") and not s["name"].split(".")[-1].startswith("_")
+    )
 
     return {
         "repo": str(repo),
@@ -606,10 +682,12 @@ def _finalize_graph(repo: Path, modules_map: dict[str, dict[str, Any]], custom_r
             "orphan_modules": len(orphan_modules),
             "orphan_symbols": len(orphan_symbols),
             "missing_docstrings": missing_docs,
+            "missing_symbol_docstrings": missing_symbol_docs,
             "parse_errors": len(parse_errors),
         },
         "modules": modules_map,
         "edges": sorted(edges, key=lambda e: (e["source"], e["target"])),
+        "external_services": external_services,
         "orphans": {"modules": orphan_modules, "symbols": orphan_symbols},
         "parse_errors": parse_errors,
     }
@@ -751,13 +829,42 @@ def discover_flows(graph: dict[str, Any], max_flows: int = 8) -> list[dict[str, 
     for mid, mod in sorted(graph["modules"].items()):
         if not mod["is_root"]:
             continue
-        candidates = [s for s in mod["symbols"] if s.get("calls")]
+        candidates = [s for s in mod["symbols"] if s.get("calls") or s.get("external_calls")]
         for sym in candidates[:2]:
             seq = build_sequence_flow(graph, f"{mid}:{sym['name']}", depth=3)
             if seq["steps"]:
                 flows.append(seq)
             if len(flows) >= max_flows:
                 return flows
+    if not flows:
+        for mid, mod in sorted(graph["modules"].items()):
+            candidates = [s for s in mod["symbols"] if s.get("external_calls")]
+            for sym in candidates[:1]:
+                participants = [mid]
+                steps: list[dict[str, Any]] = []
+                ext_lines = ["sequenceDiagram", f"  participant U as {mid}::{sym['name']}"]
+                for ext in sym["external_calls"][:8]:
+                    svc = f"{ext['kind'].upper()}:{ext['method']}"
+                    if svc not in participants:
+                        participants.append(svc)
+                    ext_lines.append(f"  U->>+{svc.replace(':', '_')}: {ext['target']}")
+                    steps.append({
+                        "from": mid,
+                        "to": svc,
+                        "caller": sym["name"],
+                        "callee": ext["target"],
+                        "line": ext["line"],
+                        "target_lines": f"L{ext['line']}",
+                        "cycle": False,
+                    })
+                flows.append({
+                    "entry": f"{mid}:{sym['name']}",
+                    "participants": participants,
+                    "steps": steps,
+                    "mermaid": "\n".join(ext_lines),
+                })
+                if len(flows) >= max_flows:
+                    return flows
     return flows
 
 
@@ -810,6 +917,17 @@ def render_architecture_md(graph: dict[str, Any], max_diagram_edges: int = 40) -
         m = graph["modules"][mid]
         role = (m["docstring"] or ("Root/Entrypoint" if m["is_root"] else "-")).replace("|", "\\|")
         lines.append(f"| `{mid}` | {m['language']} | {role} | {m['lines']} | {len(m['symbols'])} | {len(m['imported_by'])} | {len(m['imports'])} |")
+    lines.extend(["", "## External APIs & Background Services", ""])
+    ext_svcs = graph.get("external_services", {})
+    if not ext_svcs:
+        lines.append("_No external HTTP API or IPC service calls detected._")
+    else:
+        lines.extend(["| Service / Endpoint | Callers |", "|---|---|"])
+        for svc, callers in sorted(ext_svcs.items())[:40]:
+            caller_str = ", ".join(f"`{c['module']}:{c['symbol']}`" for c in callers[:4])
+            if len(callers) > 4:
+                caller_str += f" (+{len(callers) - 4} more)"
+            lines.append(f"| `{svc}` | {caller_str} |")
     lines.extend(["", "## Orphan Candidates (Confirm Before Deleting)", ""])
     if not graph["orphans"]["modules"] and not graph["orphans"]["symbols"]:
         lines.append("_No unreferenced orphan modules or functions detected._")
@@ -1004,7 +1122,10 @@ function modMatchesFilter(id) {{
   if (filterMode === "orphan" && !ORPHAN_MODS.has(id) && !hasOrphanSym) return false;
   if (filterMode === "fix" && getTriageFlags(id).length === 0) return false;
   if (filterMode === "root" && !m.is_root) return false;
-  if (filterMode === "nodoc" && m.docstring) return false;
+  if (filterMode === "nodoc") {{
+    const hasMissingSym = m.symbols.some(s => !s.docstring && !s.name.split(".").pop().startsWith("_"));
+    if (m.docstring && !hasMissingSym) return false;
+  }}
   if (!q) return true;
   return id.toLowerCase().includes(q) || (m.docstring || "").toLowerCase().includes(q) || m.symbols.some(s => s.name.toLowerCase().includes(q));
 }}
@@ -1020,7 +1141,10 @@ function renderSidebar() {{
     const m = GRAPH.modules[id];
     const flags = getTriageFlags(id);
     const isOrph = ORPHAN_MODS.has(id);
-    const b = isOrph ? '<span class="badge b-orphan">orphan</span>' : (flags.length ? `<span class="badge b-fix">${{flags[0]}}</span>` : (m.is_root ? '<span class="badge b-root">root</span>' : (!m.docstring ? '<span class="badge b-nodoc">no-doc</span>' : '')));
+    const missingSymCount = m.symbols.filter(s => !s.docstring && !s.name.split(".").pop().startsWith("_")).length;
+    const primaryBadge = isOrph ? '<span class="badge b-orphan">orphan</span>' : (flags.length ? `<span class="badge b-fix">${{flags[0]}}</span>` : (m.is_root ? '<span class="badge b-root">root</span>' : ''));
+    const docBadge = (!m.docstring || missingSymCount > 0) ? `<span class="badge b-nodoc" title="Missing module or public symbol docstring/comment">no-doc${{missingSymCount ? ` (${{missingSymCount}})` : ""}}</span>` : '';
+    const b = primaryBadge + docBadge;
     const sel = selectedNodeKey && selectedNodeKey.split("::")[0] === id ? "selected" : "";
     return `<div class="item ${{sel}}" onclick="focusNode('${{id}}', true)">${{id}}${{b}}</div>`;
   }}).join("");
@@ -1059,8 +1183,18 @@ function toggleBgEdges() {{
 function clearSelection() {{ selectedNodeKey = null; customSeqFlow = null; renderStage(); renderInspector(); renderSidebar(); }}
 function focusNode(key, shouldCenter = false) {{
   selectedNodeKey = key;
+  if (activeTab === "seq") {{
+    const [modId, symName] = key.split("::");
+    if (GRAPH.modules[modId]) {{
+      const existingIdx = FLOWS.findIndex(f => f.entry === `${{modId}}:${{symName || ''}}` || (!symName && f.entry.startsWith(`${{modId}}:`)));
+      if (existingIdx >= 0) {{ customSeqFlow = null; flowIdx = existingIdx; }}
+      else {{ customSeqFlow = buildDynamicSequence(modId, symName || ""); }}
+    }}
+  }}
   renderSidebar(); renderStage(); renderInspector();
-  if (shouldCenter) {{
+  if (activeTab === "seq") {{
+    fitToScreen();
+  }} else if (shouldCenter) {{
     const modId = key.split("::")[0];
     if (activeTab === "global") centerOnBox(floatingPositions.get(modId));
     else if (activeTab === "cls") centerOnBox(classPositions.get(key) || classPositions.get(modId));
@@ -1235,7 +1369,8 @@ function renderGlobalMap() {{
     svg += `<rect x="${{cp.x}}" y="${{cp.y}}" width="${{cp.w}}" height="${{cp.h}}" rx="8" fill="#ffffff" stroke="${{stroke}}" stroke-width="1.5" ${{dash}}/>`;
     svg += `<rect x="${{cp.x}}" y="${{cp.y}}" width="${{cp.w}}" height="24" rx="8" fill="${{hdrFill}}"/>`;
     svg += `<text x="${{cp.x+10}}" y="${{cp.y+16}}" font-size="11" font-weight="700" fill="#0f172a">${{esc(shortName)}}</text>`;
-    if (!m.docstring) svg += `<circle cx="${{cp.x + cp.w - 12}}" cy="${{cp.y + 12}}" r="4" fill="#d97706"><title>Missing module docstring</title></circle>`;
+    const hasMissingSym = m.symbols.some(s => !s.docstring && !s.name.split(".").pop().startsWith("_"));
+    if (!m.docstring || hasMissingSym) svg += `<circle cx="${{cp.x + cp.w - 12}}" cy="${{cp.y + 12}}" r="4" fill="#d97706"><title>${{!m.docstring ? "Missing module docstring/comment" : "Missing public symbol docstring/comment"}}</title></circle>`;
     svg += `</g>`;
 
     m.symbols.slice(0, 28).forEach(s => {{
@@ -1249,7 +1384,7 @@ function renderGlobalMap() {{
       svg += `<g class="node-rect ${{nDim}}" style="cursor:pointer" onclick="event.stopPropagation();focusNode('${{nk}}')">`;
       svg += `<rect x="${{np.x}}" y="${{np.y}}" width="${{np.w}}" height="${{np.h}}" rx="5" fill="${{fill}}" stroke="${{brd}}" stroke-width="${{sw}}"/>`;
       svg += `<text x="${{np.x+7}}" y="${{np.y+15}}" font-size="10.5" fill="#0f172a">${{esc(s.name.slice(0, 26))}} <tspan fill="#64748b">L${{s.start_line}}</tspan></text>`;
-      if (!s.docstring) svg += `<circle cx="${{np.x + np.w - 8}}" cy="${{np.y + 11}}" r="3" fill="#d97706"/>`;
+      if (!s.docstring) svg += `<circle cx="${{np.x + np.w - 8}}" cy="${{np.y + 11}}" r="3" fill="#d97706"><title>Missing symbol docstring/comment</title></circle>`;
       svg += `</g>`;
     }});
   }});
@@ -1289,7 +1424,7 @@ function renderGlobalMap() {{
 function buildDynamicSequence(modId, symName) {{
   const m = GRAPH.modules[modId];
   if (!m) return null;
-  const startSym = symName || (m.symbols.find(s => METHOD_LINKS.some(l => l.fromMod === modId && l.fromSym === s.name)) || m.symbols[0] || {{}}).name || "";
+  const startSym = symName || (m.symbols.find(s => (s.external_calls && s.external_calls.length) || METHOD_LINKS.some(l => l.fromMod === modId && l.fromSym === s.name)) || m.symbols[0] || {{}}).name || "";
   const participants = [modId], steps = [], visited = new Set();
   function walk(cm, cs, d) {{
     if (d >= 3 || steps.length >= 35) return;
@@ -1302,9 +1437,21 @@ function buildDynamicSequence(modId, symName) {{
       steps.push({{ from: cm, to: l.toMod, caller: l.fromSym, callee: l.toSym, line: l.line, target_lines: tl, cycle: cyc }});
       if (!cyc) walk(l.toMod, l.toSym, d + 1);
     }});
+    const modObj = GRAPH.modules[cm];
+    if (modObj && steps.length < 35) {{
+      const syms = cs ? modObj.symbols.filter(s => s.name === cs) : modObj.symbols;
+      syms.forEach(s => {{
+        (s.external_calls || []).forEach(ext => {{
+          if (steps.length >= 35) return;
+          const svc = `${{String(ext.kind || 'api').toUpperCase()}}:${{ext.method || 'CALL'}}`;
+          if (!participants.includes(svc)) participants.push(svc);
+          steps.push({{ from: cm, to: svc, caller: s.name, callee: ext.target, line: ext.line, target_lines: `L${{ext.line}}`, cycle: false }});
+        }});
+      }});
+    }}
   }}
-  walk(modId, startSym, 0);
-  return {{ entry: `${{modId}}${{startSym ? ':' + startSym : ''}}`, participants, steps }};
+  walk(modId, symName ? startSym : "", 0);
+  return {{ entry: `${{modId}}${{symName ? ':' + symName : ''}}`, participants, steps }};
 }}
 
 function openSequenceFor(modId, symName) {{
@@ -1417,7 +1564,9 @@ function renderClassTab() {{
 function renderStage() {{
   const extras = document.getElementById("tabExtras");
   if (activeTab === "seq") {{
-    extras.innerHTML = FLOWS.length ? `<select onchange="customSeqFlow=null;flowIdx=Number(this.value);renderStage();fitToScreen()">${{FLOWS.map((f,i)=>`<option value="${{i}}" ${{!customSeqFlow && i===flowIdx?'selected':''}}>${{esc(f.entry)}} (${{f.steps.length}})</option>`).join("")}}</select>` : "";
+    const flowSelect = FLOWS.length ? `<select onchange="customSeqFlow=null;flowIdx=Number(this.value);renderStage();fitToScreen()">${{FLOWS.map((f,i)=>`<option value="${{i}}" ${{!customSeqFlow && i===flowIdx?'selected':''}}>${{esc(f.entry)}} (${{f.steps.length}})</option>`).join("")}}</select>` : "";
+    const customBadge = customSeqFlow ? `<span style="font-size:11px;color:#2563eb;font-weight:600;margin-left:8px;">Selected: ${{esc(customSeqFlow.entry)}} (${{customSeqFlow.steps.length}} steps)</span>` : "";
+    extras.innerHTML = flowSelect + customBadge;
     renderSequenceTab();
   }} else if (activeTab === "cls") {{
     extras.innerHTML = "";
@@ -1501,12 +1650,18 @@ def summarize_graph(graph: dict[str, Any]) -> str:
     """Return a compact <=30-line digest of the architecture graph."""
     s = graph["summary"]
     hubs = sorted(graph["modules"].items(), key=lambda kv: len(kv[1]["imported_by"]), reverse=True)[:5]
+    missing_doc_mods = [
+        mid for mid, m in sorted(graph["modules"].items())
+        if not m["docstring"] or any(not s.get("docstring") and not s["name"].split(".")[-1].startswith("_") for s in m["symbols"])
+    ]
     lines = [
         f"Repo: {graph['repo']}",
-        f"Modules: {s['modules']} | Edges: {s['edges']} | Symbols: {s['symbols']} | Missing Docs: {s['missing_docstrings']} | Orphans: {s['orphan_modules']}",
+        f"Modules: {s['modules']} | Edges: {s['edges']} | Symbols: {s['symbols']} | Missing Docs: {s['missing_docstrings']} mod / {s.get('missing_symbol_docstrings', 0)} sym | Orphans: {s['orphan_modules']}",
         "Top Hubs (most imported):",
         *[f"  - {mid} (in={len(m['imported_by'])}, out={len(m['imports'])}, lines={m['lines']})" for mid, m in hubs],
     ]
+    if missing_doc_mods:
+        lines.append(f"Missing Docs/Comments ({len(missing_doc_mods)} modules): " + ", ".join(missing_doc_mods[:8]))
     if graph["orphans"]["modules"]:
         lines.append(f"Orphan Modules ({len(graph['orphans']['modules'])}): " + ", ".join(graph["orphans"]["modules"][:8]))
     return "\n".join(lines)

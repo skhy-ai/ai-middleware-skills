@@ -34,7 +34,7 @@ uv run --no-project "<skill_dir>/../arch-graph-planner/scripts/arch_graph.py" bu
 uv run --no-project "<skill_dir>/../arch-graph-planner/scripts/arch_graph.py" summary --graph docs/architecture/graph.json
 ```
 
-- Inspect `orphans` output. If intentional CLI scripts, vendored folders (`ignore_dirs`), or handlers are flagged, record them in `.arch-graph-ignore.json` (`{"ignore_dirs": [...], "roots": [...]}`) and run `sync` once.
+- Inspect `orphans` output (modules and symbols) and `## External APIs & Background Services` in `ARCHITECTURE.md`. UI/JSX handlers, Electron IPC (`ipcMain`/`ipcRenderer`), and HTTP API calls (`apiClient.*`, `fetch`) are automatically detected so wired handlers are not flagged as orphans. If intentional CLI scripts, vendored folders (`ignore_dirs`), or entrypoints are flagged, record them in `.arch-graph-ignore.json` (`{"ignore_dirs": [...], "roots": [...]}`) and run `sync` once.
 
 ### 3. Baseline Docstring & Comment Pass (Bounded Line Slices Only)
 

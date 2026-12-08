@@ -28,6 +28,6 @@ Runs after every code edit to keep `docs/architecture/` synchronized and chain d
    uv run --no-project "<skill_dir>/../arch-graph-planner/scripts/arch_graph.py" sync --repo . --output docs/architecture/graph.json --arch-doc docs/architecture/ARCHITECTURE.md --flows-doc docs/architecture/FLOWS.md --html docs/architecture/explorer.html
    ```
 2. **Generate Fix vs. Do-Not-Fix Triage & Package Bounded Context**:
-   Follow `<skill_dir>/../arch-graph-code-review-and-quality/SKILL.md` (`triage_review.py generate` + `package-context`).
+   Follow `<skill_dir>/../arch-graph-code-review-and-quality/SKILL.md` (`triage_review.py generate` + `package-context`). Triage surfaces both `orphans.modules` and `orphans.symbols` under `orphan_candidates`, while UI/IPC/API-wired handlers remain protected under `dynamic_hooks`.
 3. **Hand Off to `code-review-and-quality` & Pause at User Gate 3**:
    Delegate the 5-axis review via `invoke_subagent` on `.build/review-context.json`, then pause for explicit user confirmation before applying optional fixes or deleting any `orphan_candidates`.

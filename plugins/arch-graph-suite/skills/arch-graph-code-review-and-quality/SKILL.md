@@ -40,8 +40,8 @@ uv run --no-project "<skill_dir>/scripts/triage_review.py" package-context --tri
 Invoke a subagent (`invoke_subagent`, `TypeName: "code-reviewer"`, `Role: "Graph-Guided Code Reviewer"`) whose prompt **explicitly instructs** it to:
 1. Read `<skill_dir>/../code-review-and-quality/SKILL.md` and `<skill_dir>/../documentation-and-adrs/SKILL.md`.
 2. Review `docs/architecture/review-triage.md` and `.build/review-context.json` (using `<skill_dir>/../arch-graph-planner/scripts/arch_graph.py read-segment` only if an extra slice is needed).
-3. Respect **What NOT to Fix** (`declared_roots`, `ignored_directories`, `dynamic_hooks`, `healthy_unchanged`).
-4. Produce prioritized five-axis review findings (`Critical`, `Required`, `Nit`).
+3. Respect **What NOT to Fix** (`declared_roots`, `ignored_directories`, `dynamic_hooks` including `ui_handler`/`service_call`/`export`, `healthy_unchanged`).
+4. Review `orphan_candidates` (which includes both `orphans.modules` and unreferenced `orphans.symbols`) and produce prioritized five-axis review findings (`Critical`, `Required`, `Nit`).
 
 ## Stage Transition & User Gate 3 (MANDATORY)
 

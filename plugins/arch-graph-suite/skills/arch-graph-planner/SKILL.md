@@ -15,6 +15,10 @@ description: >-
 
 Saves tokens by querying `docs/architecture/` rather than scanning or reading whole source files. Every symbol/method node carries exact `start_line..end_line` coordinates, and a bounded `read-segment` fallback handles unindexed files cleanly.
 
+### Polyglot, UI/IPC & External Service Coverage
+- Extracts React/TS typed arrow components & handlers, JSX component/event wiring (`<Comp`, `onClick`, `addEventListener`), `export default` / named exports, Electron IPC (`ipcMain`/`ipcRenderer`), and external HTTP API calls (`apiClient.*`, `fetch`) so wired handlers are not flagged as false-positive orphans.
+- `ARCHITECTURE.md` includes `## External APIs & Background Services`, `FLOWS.md` includes API/IPC-driven Mermaid sequence diagrams, and `explorer.html` dynamically generates per-file Sequence Flows (including external API/IPC calls) when clicking any file on the left sidebar.
+
 ## Dependencies (Bundled Sibling Paths)
 
 - **`arch-graph-init`** (Stage 1): Sibling `<skill_dir>/../arch-graph-init/SKILL.md` — run first **only** if `docs/architecture/graph.json` does not exist.

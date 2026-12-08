@@ -160,7 +160,7 @@ def generate_triage(
         if in_scope_for_docs:
             missing_syms = [
                 s for s in mod.get("symbols", [])
-                if not s.get("docstring") and not s["name"].startswith("_")
+                if not s.get("docstring") and not s["name"].split(".")[-1].startswith("_")
             ]
             if not mod.get("docstring") or missing_syms:
                 first_sym = missing_syms[0] if missing_syms else None
@@ -171,7 +171,7 @@ def generate_triage(
                     "missing_module_doc": not bool(mod.get("docstring")),
                     "missing_symbols": [s["name"] for s in missing_syms[:10]],
                     "reason": "Missing module or public symbol docstring / why-comment",
-                    "recommended_action": "Add concise docstrings and why-comments per documentation-and-adrs",
+                    "recommended_action": "Add concise docstrings/why-comments per documentation-and-adrs (or confirm deletion if unused/orphan)",
                 })
 
         if mid in orphan_mods:
@@ -181,6 +181,15 @@ def generate_triage(
                 "reason": "Unreferenced non-root module (0 incoming imports)",
                 "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots",
             })
+
+    for sym in graph.get("orphans", {}).get("symbols", []):
+        fix["orphan_candidates"].append({
+            "module": sym["module"],
+            "line_range": f"L{sym['line']}-L{sym['line'] + 15}",
+            "severity": "Confirm Before Delete",
+            "reason": f"Unreferenced function `{sym['symbol']}` (0 detected callers/handlers/API calls)",
+            "recommended_action": "Confirm with user: delete dead function OR wire/export it",
+        })
 
         if mid not in flagged_modules and not mod.get("is_root") and (changed is None or mid not in changed):
             do_not_fix["healthy_unchanged"].append({
