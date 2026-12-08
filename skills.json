@@ -254,6 +254,24 @@
       "tags": ["architecture", "code-review", "triage", "cycles", "orphans"],
       "path": "plugins/arch-graph-suite/skills/arch-graph-code-review-and-quality",
       "installCommand": "aimiddleware skills install arch-graph-code-review-and-quality"
+    },
+    {
+      "slug": "e2e-test-scaffold-and-autofix",
+      "name": "E2E Test Scaffold, Failure Triage & Autofix",
+      "category": "CLI & Ops",
+      "description": "Generic cross-OS (Windows, macOS, Linux) E2E test scaffolding, dependency bootstrap, structured test-failure logging (logs/test_failures.jsonl), and root-cause autofix workflow for CLI, Desktop/Electron, Web, and API repositories.",
+      "tags": ["testing", "e2e", "playwright", "pytest", "cli", "autofix", "cross-platform"],
+      "path": "skills/e2e-test-scaffold-and-autofix",
+      "installCommand": "aimiddleware skills install e2e-test-scaffold-and-autofix"
+    },
+    {
+      "slug": "e2e-test-arch-review-bridge",
+      "name": "E2E Test to Architecture Review Bridge",
+      "category": "CLI & Ops",
+      "description": "Sub-skill that bridges E2E/unit test results and failure triage logs into arch-graph-code-review-and-quality, automatically running arch-graph-init if docs/architecture/graph.json is missing or incremental sync if present.",
+      "tags": ["testing", "architecture", "code-review", "triage", "arch-graph"],
+      "path": "skills/e2e-test-arch-review-bridge",
+      "installCommand": "aimiddleware skills install e2e-test-arch-review-bridge"
     }
   ]
 }
