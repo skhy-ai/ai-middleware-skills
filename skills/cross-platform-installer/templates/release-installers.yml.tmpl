@@ -10,12 +10,29 @@ on:
         description: "Release tag to publish (e.g. v1.0.0)"
         required: false
         default: "v0.1.0"
+      os:
+        description: "Build only one OS (one-by-one sequence); 'all' builds every job. macOS minutes bill at 10x - never debug with 'all'."
+        required: false
+        default: "all"
+        type: choice
+        options: [all, windows, macos, linux]
+      bundle:
+        description: "Build only this bundle (cheap debug runs); 'all' builds the full matrix for the selected OS"
+        required: false
+        default: "all"
+
+# Cost guard: a new dispatch cancels any in-progress release run instead of
+# stacking parallel billable matrices. Tag pushes build everything - reserve
+# tags for final releases; hotfixes/debug via workflow_dispatch (os/bundle).
+concurrency:
+  group: release-installers
+  cancel-in-progress: true
 
 jobs:
 __CI_JOBS__
   publish-release:
     needs: [__CI_JOB_IDS__]
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: ${{ __CI_PUBLISH_IF__ }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

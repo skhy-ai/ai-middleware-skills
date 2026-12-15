@@ -57,7 +57,7 @@ Invoke and coordinate these skills/subagents rather than reimplementing their ca
 
 - `inspect --repo <path> --output <inspect.json>`: Detects language ecosystems (`python`, `node`, `rust`, `go`, `cpp`, `dotnet`, `custom`), polyglot subpackages, entrypoints, and optional extras.
 - `scan-network --repo <path> --output <network-policy.json>`: Scans source, Dockerfiles, and manifests for listening ports, background services, and remote update/download/API hosts.
-- `check-packagers --output <packagers.json>`: Checks `makensis` (Windows), `pkgbuild` (macOS), and `dpkg-deb` + `tar` (Linux).
+- `check-packagers --output <packagers.json>`: Checks `makensis` (Windows), `pkgbuild` (macOS), and `dpkg-deb` + `tar` (Linux) on this host, and also reports the per-OS matrix (`packagers_by_os`, `local_buildable`, `notes`). `all_ready` keeps host-OS-only semantics — it does **not** mean foreign OSes are buildable here.
 - `plan-matrix --inspect <inspect.json> --oses <list> --output <matrix.json> [--config <installer-matrix.json>] [--skip-incompatible]`: Plans OS x dependency bundles.
 - `scaffold --matrix <matrix.json> --repo <path> --target-dir <dir> --output <scaffold.json> [--network-policy <network-policy.json>] [--include-ci] [--force]`: Renders OS scripts, NSIS/pkg/deb firewall & service hooks, and CI workflow.
 - `sbom --repo <path> --output <sbom.json> [--matrix <matrix.json>]`: Generates a CycloneDX 1.5 JSON SBOM and artifact SHA-256 inventory.
@@ -77,8 +77,33 @@ Invoke and coordinate these skills/subagents rather than reimplementing their ca
    - All firewall rules are removed cleanly on uninstall (`Section "Uninstall"` / `prerm`).
 3. **Code Signing**: Signing hooks (`WINDOWS_CERT_PFX`, `APPLE_CODESIGN_ID`, `GPG_KEY_ID`) run automatically when credentials are present and warn-skip locally when absent.
 
+## Cost & Billing Safety (Mandatory)
+
+CI minutes are billed per job actually run — including failed and cancelled jobs; skipped jobs bill 0. Multipliers: **Linux 1×, Windows 2×, macOS 10×**. Full playbook: `references/cost_and_billing.md`. Non-negotiable rules:
+
+1. **Estimate before dispatch**: `plan-matrix` emits `runner`, `billable_multiplier`, and `build_location` (`local` vs `ci-runner`) per target plus `ci_cost_notes` for foreign OSes. Sum estimated minutes × multiplier and show the user before any full-matrix run.
+2. **One OS, one bundle**: The scaffolded workflow takes `os` and `bundle` dispatch inputs — debug with a single job (e.g. `os=linux bundle=core`). Never debug workflow changes with `os=all`.
+3. **Guards stay on**: The generated workflow ships `concurrency: cancel-in-progress: true` (a new dispatch cancels the previous run instead of stacking billable matrices) and per-job `timeout-minutes` (Windows 45 / macOS 30 / Linux 60) instead of GitHub's 360-minute default. Do not remove them.
+4. **Billing preflight canary**: Before a multi-OS matrix, dispatch the cheapest single job first. Jobs dying in seconds with the annotation *"The job was not started because recent account payments have failed or your spending limit needs to be increased"* mean the account's payment method or Actions budget/spending limit blocks runners — **stop dispatching** and send the user to GitHub **Settings → Billing and plans** (fix payment method, raise the Actions budget). Only the account owner can do this.
+5. **Publish failure ≠ rebuild**: If build jobs succeeded but publish/transfer failed, use `gh run rerun --failed` or harvest artifacts (below) — never a fresh full dispatch.
+6. **Tag discipline**: `v*` tag pushes run **all** jobs. Reserve tags for final releases; hotfixes and debugging go through `workflow_dispatch` with `os`/`bundle`.
+7. **Local-first**: Build the host OS natively on the dev machine (free); CI only for foreign OSes. Keep the macOS matrix minimal (10×) and never smoke-test on macOS runners.
+8. **Budgets**: Recommend an account budget cap with 50%/80% alerts. Included minutes and budgets reset monthly — plan release timing around the reset when close to the cap.
+
+## Artifact Limits, Quotas & Harvesting
+
+- **2 GB single-file ceiling**: GitHub Release assets and Git LFS both reject files over 2,147,483,648 bytes. Oversized installers must be split (`split -b 1000M`) into numbered parts with a `<file>.sha256` sidecar and documented reassembly (`cat <file>.part* > <file>`, then `sha256sum -c`). **Fail loudly** on oversized uploads — never silently skip one; gate download links until the parts are verified present.
+- **Artifact storage quota**: `upload-artifact` counts against account storage. The scaffolded workflow sets `retention-days: 7` and `if-no-files-found: error` (a `warn` hides missing builds). Prefer publishing large assets directly to the Release from the build job; prune stale artifacts when quota blocks uploads.
+- **Harvest before rebuild**: Artifacts from a failed run remain downloadable until retention expires (`gh run download <run-id>`). Inspect per-job results (`gh api repos/<owner>/<repo>/actions/runs/<id>/jobs`) before deciding anything needs rebuilding — a run whose only failure is the publish job usually needs no rebuild at all.
+- **Verify before linking**: HEAD-check every published download URL (200 + expected size) and smoke-run the binary outside the repo before enabling site/download links.
+
 ## Common Mistakes
 
 - **Running `uv run` without `--no-project` inside a target repo**: Always pass `--no-project`.
 - **Testing built binaries inside the repo root**: Always run `verify` in an isolated temp directory.
 - **Opening all ports or skipping uninstall cleanup**: Always route discovered ports/hosts through `network-policy.json` and verify uninstall rules remove what install created.
+- **Debugging CI with full-matrix dispatches**: One evening of repeated `os=all` runs (overlapping, macOS at 10×) can exhaust a monthly budget. Single OS + single bundle per debug run; cancel-in-progress and job timeouts are load-bearing, not decoration.
+- **Assuming native bundlers cross-compile**: PyInstaller cannot produce a Mach-O binary on Windows/Linux or an ELF on macOS — it is host-native only (see `references/adapters.md`). A local macOS build requires a macOS host or CI runner; `pkgbuild` exists only on macOS.
+- **Reading `all_ready` as “every OS builds here”**: It only covers the host OS packager. Use `local_buildable` / `packagers_by_os` for the per-OS truth.
+- **Re-dispatching fresh after a publish-only failure**: Rerun failed jobs or harvest artifacts instead of paying to rebuild everything.
+- **Silent artifact warnings**: `if-no-files-found: warn` hides missing builds until users hit dead download links. Keep `error`.

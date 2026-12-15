@@ -221,3 +221,83 @@ def test_scan_network_sbom_and_scaffold_firewall(tmp_path: Path) -> None:
     assert "8088,9090" in linux_text
     assert "/etc/systemd/system/svc-app.service" in linux_text
 
+
+def test_check_packagers_per_os_matrix(tmp_path: Path) -> None:
+    pack_out = tmp_path / "packagers.json"
+    assert installer_cli.main(["check-packagers", "--output", str(pack_out)]) == 0
+    data = json.loads(pack_out.read_text(encoding="utf-8"))
+    # Per-OS matrix is always reported, independent of host OS.
+    assert set(data["packagers_by_os"]) == {"windows", "macos", "linux"}
+    assert set(data["local_buildable"]) == {"windows", "macos", "linux"}
+    host = data["host_os"]
+    # Only the host OS can be locally buildable, and only with its packager present.
+    assert data["local_buildable"][host] == data["packagers_by_os"][host]["present"]
+    for target_os, buildable in data["local_buildable"].items():
+        if target_os != host:
+            assert buildable is False
+    # Legacy host-relative semantics preserved.
+    assert data["all_ready"] == (len(data["missing"]) == 0)
+
+
+def test_plan_matrix_cost_fields(tmp_path: Path) -> None:
+    inspect_data = {
+        "repo": str(tmp_path),
+        "app_name": "demo",
+        "bin_name": "demo",
+        "version": "1.0.0",
+        "components": [{"language": "python", "entrypoint": "main.py", "extras": ["cpu"]}],
+    }
+    inspect_path = tmp_path / "inspect.json"
+    inspect_path.write_text(json.dumps(inspect_data), encoding="utf-8")
+    matrix_out = tmp_path / "matrix.json"
+    assert installer_cli.main([
+        "plan-matrix", "--inspect", str(inspect_path), "--oses", "windows,macos,linux",
+        "--output", str(matrix_out),
+    ]) == 0
+    matrix = json.loads(matrix_out.read_text(encoding="utf-8"))
+    expected = {
+        "windows": ("windows-latest", 2),
+        "macos": ("macos-latest", 10),
+        "linux": ("ubuntu-latest", 1),
+    }
+    assert matrix["host_os"] in expected
+    assert isinstance(matrix["ci_cost_notes"], list)
+    for target in matrix["targets"]:
+        runner, multiplier = expected[target["os"]]
+        assert target["runner"] == runner
+        assert target["billable_multiplier"] == multiplier
+        assert target["build_location"] in ("local", "ci-runner")
+        assert (target["build_location"] == "local") == (target["os"] == matrix["host_os"])
+
+
+def test_scaffold_ci_cost_guards(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "go.mod").write_text("module example.com/hello\n", encoding="utf-8")
+    inspect_out = tmp_path / "inspect.json"
+    matrix_out = tmp_path / "matrix.json"
+    scaffold_out = tmp_path / "scaffold.json"
+    assert installer_cli.main(["inspect", "--repo", str(repo), "--output", str(inspect_out)]) == 0
+    assert installer_cli.main(["plan-matrix", "--inspect", str(inspect_out), "--oses", "windows,macos,linux", "--output", str(matrix_out)]) == 0
+    assert installer_cli.main([
+        "scaffold", "--matrix", str(matrix_out), "--repo", str(repo),
+        "--target-dir", str(repo / "scripts" / "installers"), "--include-ci",
+        "--output", str(scaffold_out),
+    ]) == 0
+    wf = (repo / ".github" / "workflows" / "release-installers.yml").read_text(encoding="utf-8")
+    # Anti-stacking concurrency guard.
+    assert "concurrency:" in wf
+    assert "cancel-in-progress: true" in wf
+    # Per-OS dispatch inputs (skipped jobs bill 0).
+    assert "inputs.os" in wf and "inputs.bundle" in wf
+    # Job timeouts replace GitHub's 360-minute default.
+    assert "timeout-minutes: 45" in wf  # windows
+    assert "timeout-minutes: 30" in wf  # macos
+    assert "timeout-minutes: 60" in wf  # linux
+    # Artifact hygiene: short retention, fail loudly on missing outputs.
+    assert "retention-days: 7" in wf
+    assert "if-no-files-found: error" in wf
+    # Publish job tolerates skipped (filtered-out) build jobs but not failures.
+    assert "always() && !cancelled()" in wf
+    assert "needs.build-windows.result" in wf
+

@@ -23,6 +23,8 @@ A **multi-agent, language-agnostic skill** for AI coding assistants (Antigravity
   When `makensis`, `pkgbuild`, or `dpkg-deb` is missing locally, the skill explains that native packagers configure OS firewall rules, PATH/registry, and uninstallers (whereas `.zip`/`.tar.gz` archives cannot) and lets the user choose to install the native packager or fall back to an archive with a warning.
 - **Signing, CycloneDX SBOM & Out-of-Repo Verification (`sbom`, `verify`)**:
   Supports optional Authenticode (`WINDOWS_CERT_PFX`), Apple `productsign` (`APPLE_CODESIGN_ID`), and GPG (`GPG_KEY_ID`) hooks, generates CycloneDX 1.5 JSON SBOMs + `SHA256SUMS.txt`, and smoke-tests built artifacts inside an isolated temporary directory outside the repo.
+- **CI Cost & Billing Safety (`plan-matrix` cost fields, scaffolded workflow guards)**:
+  Per-target runner/billable-minute estimates (Linux 1×, Windows 2×, macOS 10×), one-OS/one-bundle dispatch inputs, concurrency cancel-in-progress, per-job timeouts, 7-day artifact retention with fail-loud uploads, and a billing preflight canary — distilled from a real budget-exhaustion incident. See `references/cost_and_billing.md` for the full playbook (2 GB split-parts, artifact quotas, harvesting artifacts from failed runs).
 - **Multi-Agent Coordinator Architecture**:
   Coordinates `research` (deep service/endpoint audit), `security-auditor` + `security-and-hardening` (firewall/signing gate), `ci-cd-and-automation` (GitHub Actions release matrix), `observability-and-instrumentation`, `uv`, and `git-workflow-and-versioning`.
 
@@ -109,7 +111,7 @@ uv run --no-project scripts/installer_cli.py inspect --repo /path/to/repo --outp
 # 2. Discover services, listen ports, and remote update/download hosts
 uv run --no-project scripts/installer_cli.py scan-network --repo /path/to/repo --output .build/network-policy.json
 
-# 3. Check native packagers on the current OS (makensis / pkgbuild / dpkg-deb)
+# 3. Check native packagers per OS (local-buildable here vs CI-runner foreign OSes)
 uv run --no-project scripts/installer_cli.py check-packagers --output .build/packagers.json
 
 # 4. Plan OS x dependency bundle matrix
@@ -137,7 +139,8 @@ cross-platform-installer-skill/
 ├── scripts/
 │   └── installer_cli.py              # Stdlib-only Python CLI
 ├── references/
-│   ├── adapters.md                   # Language & bundler adapter matrix
+│   ├── adapters.md                   # Language & bundler adapter matrix (incl. cross-compile limits)
+│   ├── cost_and_billing.md           # CI minutes, budgets, quotas, 2GB splits & harvest playbook
 │   ├── installer_matrix_schema.md    # Optional installer-matrix.json schema
 │   ├── multi_agent_workflow.md       # Subagent & sibling skill delegation
 │   └── network_and_firewall.md       # Service/endpoint discovery & firewall modes

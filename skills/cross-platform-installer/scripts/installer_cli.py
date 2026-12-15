@@ -408,6 +408,9 @@ def plan_matrix(
 
     targets: List[Dict[str, Any]] = []
     warnings: List[str] = []
+    host_os = _host_os()
+    runner_map = {"windows": "windows-latest", "macos": "macos-latest", "linux": "ubuntu-latest"}
+    billable_multipliers = {"windows": 2, "macos": 10, "linux": 1}
 
     for bundle_cfg in raw_bundles:
         b_name = str(bundle_cfg.get("name") or "core")
@@ -437,14 +440,29 @@ def plan_matrix(
                 "bundle": b_name,
                 "language": language,
                 "packager": packager,
+                "runner": runner_map[target_os],
+                "billable_multiplier": billable_multipliers[target_os],
+                "build_location": "local" if target_os == host_os else "ci-runner",
                 "fallback_archive": "zip" if target_os == "windows" else "tar.gz",
                 "system_deps": system_deps.get(target_os, []),
                 "build_command": cmd,
                 "built_binary": built_bin,
             })
 
+    ci_cost_notes = [
+        f"Target OS '{target_os}' is foreign to this {host_os} host: native bundlers "
+        f"(e.g. PyInstaller) cannot cross-compile for it locally. Build on a native "
+        f"machine or the {runner_map[target_os]} CI runner "
+        f"({billable_multipliers[target_os]}x billable minutes); dispatch it "
+        f"separately (os={target_os}) instead of a full-matrix run."
+        for target_os in sorted({t["os"] for t in targets})
+        if target_os != host_os
+    ]
+
     return {
         "repo": inspect_data["repo"],
+        "host_os": host_os,
+        "ci_cost_notes": ci_cost_notes,
         "app_name": app_name,
         "app_slug": slugify(app_name),
         "bin_name": bin_name,
@@ -457,26 +475,55 @@ def plan_matrix(
     }
 
 
-def check_packagers() -> Dict[str, Any]:
-    """Checks native packagers on the current host OS and surfaces policy guidance."""
+def _host_os() -> str:
     sys_name = platform.system().lower()
-    host_os = "windows" if sys_name == "windows" else ("macos" if sys_name == "darwin" else "linux")
+    return "windows" if sys_name == "windows" else ("macos" if sys_name == "darwin" else "linux")
+
+
+def check_packagers() -> Dict[str, Any]:
+    """Checks native packagers on the current host OS and surfaces policy guidance.
+
+    Reports every OS packager's presence on this host plus which OSes can be
+    built locally (native compile host + packager both required). The legacy
+    host-relative ``tools`` / ``missing`` / ``all_ready`` fields keep their
+    historical semantics for backward compatibility; ``all_ready`` therefore
+    only means "this host OS is ready", NOT that every target OS is buildable
+    locally.
+    """
+    host_os = _host_os()
+
+    nsis_path = shutil.which("makensis") or (
+        r"C:\Program Files (x86)\NSIS\makensis.exe"
+        if Path(r"C:\Program Files (x86)\NSIS\makensis.exe").exists()
+        else None
+    )
+    packagers_by_os = {
+        "windows": {"tool": "makensis", "present": bool(nsis_path)},
+        "macos": {"tool": "pkgbuild", "present": bool(shutil.which("pkgbuild"))},
+        "linux": {"tool": "dpkg-deb", "present": bool(shutil.which("dpkg-deb"))},
+    }
+    local_buildable = {
+        target_os: (host_os == target_os and info["present"])
+        for target_os, info in packagers_by_os.items()
+    }
 
     tools: Dict[str, bool] = {}
     if host_os == "windows":
-        nsis_path = shutil.which("makensis") or (
-            r"C:\Program Files (x86)\NSIS\makensis.exe"
-            if Path(r"C:\Program Files (x86)\NSIS\makensis.exe").exists()
-            else None
-        )
         tools["makensis"] = bool(nsis_path)
     elif host_os == "macos":
-        tools["pkgbuild"] = bool(shutil.which("pkgbuild"))
+        tools["pkgbuild"] = packagers_by_os["macos"]["present"]
     else:
-        tools["dpkg-deb"] = bool(shutil.which("dpkg-deb"))
+        tools["dpkg-deb"] = packagers_by_os["linux"]["present"]
         tools["tar"] = bool(shutil.which("tar"))
 
     missing = [name for name, present in tools.items() if not present]
+    notes = [
+        f"OS '{target_os}' cannot be built locally on this {host_os} host "
+        f"(native compile + {info['tool']} required); build it on a native machine "
+        f"or a CI runner (budget the runner's billable-minute multiplier)."
+        for target_os, info in packagers_by_os.items()
+        if not local_buildable[target_os]
+    ]
     policy_notice = (
         "Native packagers (NSIS, pkgbuild, dpkg-deb) can configure OS firewall rules, "
         "PATH/registry entries, and uninstallers, whereas plain .zip/.tar.gz archives cannot. "
@@ -485,6 +532,9 @@ def check_packagers() -> Dict[str, Any]:
     return {
         "host_os": host_os,
         "tools": tools,
+        "packagers_by_os": packagers_by_os,
+        "local_buildable": local_buildable,
+        "notes": notes,
         "missing": missing,
         "all_ready": len(missing) == 0,
         "policy_notice": policy_notice,
@@ -509,6 +559,7 @@ def _build_ci_jobs_yaml(matrix: Dict[str, Any]) -> Tuple[str, str]:
         "macos": "macos-latest",
         "linux": "ubuntu-latest",
     }
+    timeout_map = {"windows": 45, "macos": 30, "linux": 60}
     job_blocks: List[str] = []
     job_ids: List[str] = []
 
@@ -538,8 +589,15 @@ def _build_ci_jobs_yaml(matrix: Dict[str, Any]) -> Tuple[str, str]:
             shell_line = ""
             artifact_path = "dist/installers/linux/**/*"
 
+        os_if = (
+            "    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.os == 'all' "
+            "|| inputs.os == '" + target_os + "') && (github.event_name != 'workflow_dispatch' "
+            "|| inputs.bundle == 'all' || inputs.bundle == matrix.bundle) }}\n"
+        )
         block = (
             f"  {job_id}:\n"
+            + os_if
+            + f"    timeout-minutes: {timeout_map[target_os]}\n"
             f"    runs-on: {runner}\n"
             f"    strategy:\n"
             f"      fail-fast: false\n"
@@ -557,11 +615,20 @@ def _build_ci_jobs_yaml(matrix: Dict[str, Any]) -> Tuple[str, str]:
             f"        with:\n"
             f"          name: {target_os}-${{{{ matrix.bundle }}}}\n"
             f"          path: {artifact_path}\n"
-            f"          if-no-files-found: warn\n"
+            f"          retention-days: 7\n"
+            f"          if-no-files-found: error\n"
         )
         job_blocks.append(block)
 
-    return "\n".join(job_blocks), ", ".join(job_ids)
+    needs_guard = " && ".join(
+        f"(needs.{jid}.result == 'success' || needs.{jid}.result == 'skipped')"
+        for jid in job_ids
+    )
+    publish_if = (
+        "always() && !cancelled() && (" + needs_guard + ") && "
+        "(startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')"
+    )
+    return "\n".join(job_blocks), ", ".join(job_ids), publish_if
 
 
 def scaffold_installers(
@@ -653,10 +720,10 @@ def scaffold_installers(
         write_out(target_dir / "linux" / "install.sh", _render_template("linux/install.sh.tmpl", l_vars))
 
     if include_ci and targets_by_os:
-        jobs_yaml, job_ids = _build_ci_jobs_yaml(matrix)
+        jobs_yaml, job_ids, publish_if = _build_ci_jobs_yaml(matrix)
         ci_text = _render_template(
             "release-installers.yml.tmpl",
-            {"__CI_JOBS__": jobs_yaml, "__CI_JOB_IDS__": job_ids},
+            {"__CI_JOBS__": jobs_yaml, "__CI_JOB_IDS__": job_ids, "__CI_PUBLISH_IF__": publish_if},
         )
         write_out(repo / ".github" / "workflows" / "release-installers.yml", ci_text)
 
