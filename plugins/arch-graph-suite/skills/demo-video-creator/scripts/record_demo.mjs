@@ -24,6 +24,10 @@ const SCREEN_PRESETS = {
   'mobile-portrait': { width: 720, height: 1280 },
 };
 
+function readJsonStripBom(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, ''));
+}
+
 function parseViewport(spec) {
   const m = String(spec || '').match(/^(\d{3,4})x(\d{3,4})$/i);
   if (!m) return null;
@@ -283,7 +287,7 @@ async function runSlidesMode(page, args, chapters, t0) {
   const slidePlayerPath = path.resolve(scriptDir, '..', 'assets', 'slide_player.html');
   await page.goto(pathToFileURL(slidePlayerPath).href, { waitUntil: 'load' });
 
-  const raw = JSON.parse(fs.readFileSync(args.slides, 'utf-8'));
+  const raw = readJsonStripBom(args.slides);
   const slides = Array.isArray(raw) ? raw : (raw.slides || []);
   for (let i = 0; i < slides.length; i++) {
     const slide = slides[i];
@@ -312,7 +316,7 @@ async function runTerminalMode(page, args, chapters, t0) {
   await page.goto(pathToFileURL(playerPath).href, { waitUntil: 'load' });
   await page.evaluate((t) => window.setAppTitle(t), args.title);
 
-  const raw = JSON.parse(fs.readFileSync(args.scenes, 'utf-8'));
+  const raw = readJsonStripBom(args.scenes);
   const scenes = Array.isArray(raw) ? raw : (raw.scenes || []);
 
   for (let i = 0; i < scenes.length; i++) {
@@ -419,7 +423,7 @@ function writeDomReport(reportPath, domErrors) {
 }
 
 async function runBrowserSteps(page, args, chapters, t0, domErrors) {
-  const steps = args.steps ? JSON.parse(fs.readFileSync(args.steps, 'utf-8')) : [];
+  const steps = args.steps ? readJsonStripBom(args.steps) : [];
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     const startMs = Date.now() - t0;

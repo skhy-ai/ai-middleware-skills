@@ -1,7 +1,7 @@
 {
   "repo": "skhy-ai/ai-middleware-skills",
   "repoUrl": "https://github.com/skhy-ai/ai-middleware-skills",
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-18",
   "skills": [
     {
       "slug": "demo-video-creator",
@@ -88,10 +88,28 @@
       "slug": "geospatial-3d-simulator",
       "name": "Geospatial & 3D Simulator Engineering",
       "category": "Scientific & Domain",
-      "description": "Architecture and performance playbook for interactive 2D/3D geospatial maps (Leaflet) and engineering/CAD/UTM simulators (Three.js, isometric stacking).",
-      "tags": ["leaflet", "threejs", "simulator", "performance"],
+      "description": "Architecture, UI hygiene, and validation workflow for multi-entity 2D/3D geospatial maps (Leaflet/MapLibre) and 3D globe/orbital/fleet telemetry simulators (Three.js), including filter bars, read-only STL preview insets, and HUD clearance.",
+      "tags": ["leaflet", "threejs", "simulator", "performance", "stl-preview"],
       "path": "skills/geospatial-3d-simulator",
       "installCommand": "aimiddleware skills install geospatial-3d-simulator"
+    },
+    {
+      "slug": "parametric-3d-cad-workbench",
+      "name": "Parametric 3D CAD Web Workbench",
+      "category": "Scientific & Domain",
+      "description": "Build and audit domain-agnostic parametric 3D CAD web workbenches using offline-vendored Three.js: geometry sliders, cutaway/wireframe modes, binary/ASCII STL and JSON export, ?params= URL hydration, 0-D telemetry HUD, and path-safe static serving.",
+      "tags": ["cad", "threejs", "stl", "workbench", "parametric"],
+      "path": "skills/parametric-3d-cad-workbench",
+      "installCommand": "aimiddleware skills install parametric-3d-cad-workbench"
+    },
+    {
+      "slug": "constraint-gated-decision-brief",
+      "name": "Constraint-Gated Decision Matrix & Dual-Audience Brief",
+      "category": "Docs & Pitch",
+      "description": "Structure multi-candidate engineering tradeoff pipelines with static catalogs decoupled from solvers, hard physical feasibility gates, system-level resource margins, plain-English disqualification reasons, and vendor-redacted exec briefs vs technical BOMs.",
+      "tags": ["decision-matrix", "feasibility", "bom", "executive-brief", "audit"],
+      "path": "skills/constraint-gated-decision-brief",
+      "installCommand": "aimiddleware skills install constraint-gated-decision-brief"
     },
     {
       "slug": "aimiddleware-setup-and-tiers",

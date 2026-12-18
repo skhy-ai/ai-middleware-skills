@@ -57,8 +57,10 @@ These skills have **no cross-skill dependencies** and can be installed and run i
 | `llm-eval-probe-architect` | AI & Eval | **Independent** | Python 3.10+ | `aimiddleware skills install llm-eval-probe-architect` |
 | `ai-provider-gateway-routing` | AI & Eval | **Independent** | Python 3.10+ | `aimiddleware skills install ai-provider-gateway-routing` |
 | `repo-to-whitepaper-pitch` | Docs & Pitch | **Independent** | None (HTML/CSS/Mermaid generation) | `aimiddleware skills install repo-to-whitepaper-pitch` |
+| `constraint-gated-decision-brief` | Docs & Pitch | **Independent** | Python 3.10+ (pairs with `repo-to-whitepaper-pitch`) | `aimiddleware skills install constraint-gated-decision-brief` |
 | `docs-hub-and-pdf-viewer` | Docs & Pitch | **Independent** | Python 3.10+ | `aimiddleware skills install docs-hub-and-pdf-viewer` |
-| `geospatial-3d-simulator` | Scientific & Domain | **Independent** | None (Leaflet / Three.js guidance) | `aimiddleware skills install geospatial-3d-simulator` |
+| `geospatial-3d-simulator` | Scientific & Domain | **Independent** | Python 3.10+ (Leaflet / Three.js) | `aimiddleware skills install geospatial-3d-simulator` |
+| `parametric-3d-cad-workbench` | Scientific & Domain | **Independent** | Python 3.10+ (offline Three.js / STL) | `aimiddleware skills install parametric-3d-cad-workbench` |
 | `scientific-drug-discovery` | Scientific & Domain | **Independent** | Python 3.10+ (RDKit optional) | `aimiddleware skills install scientific-drug-discovery` |
 | `scientific-deep-research` | Scientific & Domain | **Independent** | None (literature synthesis workflow) | `aimiddleware skills install scientific-deep-research` |
 | `scientific-orbital-mechanics` | Scientific & Domain | **Independent** | Python 3.10+ | `aimiddleware skills install scientific-orbital-mechanics` |

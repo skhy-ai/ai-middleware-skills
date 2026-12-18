@@ -106,3 +106,10 @@ Confirm:
 | Unlabeled inputs, `horizontalOverflow: true`, or layout/accessibility gaps | [`frontend-ui-engineering`](./skills/frontend-ui-engineering/SKILL.md) |
 | Slow route loads or heavy bundle/rendering bottlenecks | [`performance-optimization`](./skills/performance-optimization/SKILL.md) |
 | Zero `playwright_specs` found in a web repository | [`test-driven-development`](./skills/test-driven-development/SKILL.md) |
+
+## Windows & Native Desktop Notes
+
+- **UTF-8 BOM Safety**: Windows PowerShell 5.1 `Set-Content -Encoding UTF8` prepends a `\uFEFF` BOM. `capture_cli_logs.py`, `api_smoke_scenes.py`, `analyze_dom.mjs`, and `record_demo.mjs` strip UTF-8 BOMs automatically when loading JSON inputs; when authoring files directly in PowerShell, still prefer `[System.IO.File]::WriteAllText(..., [System.Text.UTF8Encoding]::new($false))`.
+- **Long Simulation Timeouts**: Full physical/compiler CLI scenes frequently exceed the 60s default; pass `--timeout 180` (or higher) to `capture_cli_logs.py` rather than cutting runs short.
+- **Avoid Playwright Download Traps**: Never navigate a browser step (`goto` / `click`) directly to a route returning `Content-Disposition: attachment` during video capture (`page.goto: Download is starting` aborts recording). Serve an inline HTML preview route or convert downloadable artifacts to inline preview tabs first.
+- **Native Windows Desktop Apps (Avalonia / WPF / WinUI)**: When the app is not browser- or Electron-hosted, use [`templates/capture_gui.ps1`](./templates/capture_gui.ps1) to bring the window to the foreground, switch tabs via UIAutomation, and capture `.png` frames into `--slides` for `record_demo.mjs`.

@@ -63,7 +63,7 @@ def main() -> int:
     parser.add_argument("--no-redact", action="store_true", help="Disable automatic secret redaction")
     args = parser.parse_args()
 
-    raw = json.loads(Path(args.scenes).read_text(encoding="utf-8"))
+    raw = json.loads(Path(args.scenes).read_text(encoding="utf-8-sig"))
     scenes: List[Dict[str, Any]] = raw.get("scenes", raw) if isinstance(raw, dict) else raw
     captured: List[Dict[str, Any]] = []
 

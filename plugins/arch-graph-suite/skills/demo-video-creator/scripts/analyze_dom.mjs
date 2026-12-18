@@ -141,7 +141,7 @@ async function main() {
     await page.waitForTimeout(600);
 
     if (args.preSteps && fs.existsSync(args.preSteps)) {
-      const pre = JSON.parse(fs.readFileSync(args.preSteps, 'utf-8'));
+      const pre = JSON.parse(fs.readFileSync(args.preSteps, 'utf-8').replace(/^\uFEFF/, ''));
       for (const st of pre) {
         if (st.action === 'click' && st.selector) await page.locator(st.selector).first().click();
         else if (st.action === 'fill' && st.selector) await page.locator(st.selector).first().fill(st.value || '');

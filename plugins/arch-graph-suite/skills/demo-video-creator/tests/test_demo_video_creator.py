@@ -386,3 +386,20 @@ def test_watermark_text_and_browser_permissions_and_dialogs(tmp_path):
     assert (shots / "perm_ok.png").exists()
     rep = json.loads(dom_report.read_text(encoding="utf-8"))
     assert rep["totalErrors"] == 0
+
+
+def test_capture_cli_logs_strips_utf8_bom(tmp_path):
+    scenes_bom = tmp_path / "scenes_bom.json"
+    scenes_bom.write_text(
+        json.dumps({"scenes": [{"id": "bom-ok", "title": "BOM OK", "command": f'"{sys.executable}" -c "print(\'bom_pass\')"'}]}),
+        encoding="utf-8-sig",
+    )
+    out_json = tmp_path / "scenes_bom_out.json"
+    res = subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / "capture_cli_logs.py"), "--scenes", str(scenes_bom), "--cwd", str(tmp_path), "--output", str(out_json)],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    data = json.loads(out_json.read_text(encoding="utf-8"))
+    assert "bom_pass" in data["scenes"][0]["output"]

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>{{TITLE}}</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1120; color: #e2e8f0; }
+    #layout { display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
+    #sidebar { background: #111827; border-right: 1px solid #1f2937; padding: 14px; overflow-y: auto; }
+    #viewport { position: relative; }
+    #hud { position: absolute; top: 12px; right: 12px; background: rgba(15,23,42,0.88); border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; font-size: 12px; min-width: 190px; }
+    #banner { display: none; margin-bottom: 10px; padding: 8px; border-radius: 6px; background: #7f1d1d; color: #fecaca; font-size: 12px; }
+    .control { margin-bottom: 12px; }
+    .control label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; }
+    .control input[type="range"] { width: 100%; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 12px; margin-right: 6px; margin-top: 6px; }
+    button.secondary { background: #334155; }
+  </style>
+</head>
+<body>
+  <div id="layout">
+    <aside id="sidebar">
+      <h2 style="margin:0 0 10px;font-size:16px;">{{TITLE}}</h2>
+      <div id="banner"></div>
+      <div id="controls"></div>
+      <div style="margin-top:12px;">
+        <button id="btnExportStl">Export Binary STL</button>
+        <button id="btnExportJson" class="secondary">Export JSON</button>
+        <button id="btnToggleWire" class="secondary">Wireframe</button>
+      </div>
+    </aside>
+    <main id="viewport">
+      <div id="hud"><strong>Live Metrics</strong><div id="hudRows" style="margin-top:6px;">Initializing...</div></div>
+    </main>
+  </div>
+  <script src="./vendor/three.min.js"></script>
+  <script>
+    const SCHEMA = {{SCHEMA_JSON}};
+    const state = {};
+    for (const p of SCHEMA) state[p.key] = p.default;
+
+    function decodeUrlParams() {
+      const token = new URLSearchParams(window.location.search).get("params");
+      if (!token) return;
+      try {
+        const norm = token.replace(/-/g, "+").replace(/_/g, "/");
+        const bin = atob(norm);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        for (const p of SCHEMA) {
+          if (typeof parsed[p.key] === "number" && Number.isFinite(parsed[p.key])) {
+            state[p.key] = Math.min(p.max, Math.max(p.min, parsed[p.key]));
+          }
+        }
+      } catch (err) {
+        const b = document.getElementById("banner");
+        b.textContent = "Invalid ?params= payload; loaded defaults.";
+        b.style.display = "block";
+      }
+    }
+
+    decodeUrlParams();
+    const container = document.getElementById("viewport");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.01, 200);
+    camera.position.set(2.2, 1.6, 2.4);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    keyLight.position.set(4, 6, 3);
+    scene.add(keyLight);
+
+    const cadGroup = new THREE.Group();
+    const fxGroup = new THREE.Group();
+    scene.add(cadGroup);
+    scene.add(fxGroup);
+
+    let wireframeMode = false;
+    function rebuildGeometry() {
+      while (cadGroup.children.length) {
+        const m = cadGroup.children.pop();
+        if (m.geometry) m.geometry.dispose();
+        if (m.material) m.material.dispose();
+      }
+      // Domain hook: replace BoxGeometry with parametric BufferGeometry using `state`
+      const w = Number(state.width ?? state[SCHEMA[0]?.key] ?? 1.0);
+      const h = Number(state.height ?? state[SCHEMA[1]?.key] ?? 0.6);
+      const d = Number(state.depth ?? state[SCHEMA[2]?.key] ?? 0.8);
+      const geom = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.25, roughness: 0.45, wireframe: wireframeMode });
+      cadGroup.add(new THREE.Mesh(geom, mat));
+      document.getElementById("hudRows").innerHTML =
+        `<div>Envelope: ${w.toFixed(3)} x ${h.toFixed(3)} x ${d.toFixed(3)}</div>`;
+    }
+
+    const controlsHost = document.getElementById("controls");
+    for (const p of SCHEMA) {
+      const wrap = document.createElement("div");
+      wrap.className = "control";
+      wrap.innerHTML = `<label><span>${p.label || p.key}</span><span id="val_${p.key}">${state[p.key]}</span></label>
+        <input id="in_${p.key}" type="range" min="${p.min}" max="${p.max}" step="${p.step ?? 0.01}" value="${state[p.key]}" />`;
+      wrap.querySelector("input").addEventListener("input", (ev) => {
+        state[p.key] = Number(ev.target.value);
+        document.getElementById("val_" + p.key).textContent = String(state[p.key]);
+        rebuildGeometry();
+      });
+      controlsHost.appendChild(wrap);
+    }
+
+    document.getElementById("btnToggleWire").addEventListener("click", () => {
+      wireframeMode = !wireframeMode;
+      rebuildGeometry();
+    });
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "cad_params.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    document.getElementById("btnExportStl").addEventListener("click", () => {
+      let triCount = 0;
+      const meshes = [];
+      cadGroup.traverse((o) => {
+        if (!o.isMesh) return;
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+        meshes.push({ pos: g.attributes.position, matrix: o.matrixWorld });
+        triCount += Math.floor(g.attributes.position.count / 3);
+      });
+      const buf = new ArrayBuffer(84 + triCount * 50);
+      const dv = new DataView(buf);
+      dv.setUint32(80, triCount, true);
+      let off = 84;
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+      for (const { pos, matrix } of meshes) {
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+          vB.fromBufferAttribute(pos, i + 1).applyMatrix4(matrix);
+          vC.fromBufferAttribute(pos, i + 2).applyMatrix4(matrix);
+          cb.subVectors(vC, vB); ab.subVectors(vA, vB); cb.cross(ab).normalize();
+          for (const vec of [cb, vA, vB, vC]) {
+            dv.setFloat32(off, vec.x, true); dv.setFloat32(off + 4, vec.y, true); dv.setFloat32(off + 8, vec.z, true);
+            off += 12;
+          }
+          dv.setUint16(off, 0, true); off += 2;
+        }
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buf], { type: "model/stl" }));
+      a.download = "model.stl";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    rebuildGeometry();
+    (function tick() {
+      requestAnimationFrame(tick);
+      cadGroup.rotation.y += 0.004;
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>

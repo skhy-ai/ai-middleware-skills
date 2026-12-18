@@ -52,7 +52,7 @@ def main() -> int:
     parser.add_argument("--max-endpoints", type=int, default=6, help="Maximum endpoints to include")
     args = parser.parse_args()
 
-    spec = json.loads(Path(args.openapi).read_text(encoding="utf-8"))
+    spec = json.loads(Path(args.openapi).read_text(encoding="utf-8-sig"))
     generated = generate_from_openapi(spec, base_url=args.base_url, max_endpoints=args.max_endpoints)
 
     out_dir = Path(args.output_dir)
