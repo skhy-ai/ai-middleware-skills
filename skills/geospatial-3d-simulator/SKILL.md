@@ -18,6 +18,8 @@ Captures proven patterns and automated static validation for high-frequency mult
 ## Dependencies
 
 - **`parametric-3d-cad-workbench`** *(optional — deep-link target)*: Use when users click through from a spatial viewer's read-only 3D preview inset to edit geometry parameters, inspect cutaways, or export STL/JSON models.
+- **`constraint-gated-decision-brief`** *(optional — site/candidate gating)*: Use for subsurface/geothermal/hydrogen site-suitability scoring, resource-envelope feasibility gates, and executive tradeoff briefs.
+- **`scientific-signal-and-telemetry`** *(optional — unit & telemetry hygiene)*: Use to verify SI/imperial unit consistency and sensor/spectral telemetry before plotting.
 - **`browser-testing-with-devtools`** *(optional)*: Use for runtime WebGL context, 60 fps frame-time profiling, and console-clean verification.
 
 ## Quick Start

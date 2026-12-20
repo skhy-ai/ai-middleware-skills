@@ -23,8 +23,11 @@ Guides multi-sensor track fusion across EO/IR (YOLO/RT-DETR), radar, RF directio
    Ensures every fused track includes `track_id`, UTC `timestamp`, valid `lat`/`lon` (or `enu_m`), `confidence` in `[0, 1]`, and `sensor_sources`.
 2. **Coordinate & Time Synchronization**:
    - Align sensor clocks (PTP/NTP) before associating detections; account for latency skew in Kalman state prediction.
-   - Normalize all detections into a common frame (`WGS84` or local `ENU`) before track-to-track fusion (see `references/sapient_and_kalman_fusion.md`).
-3. **Optional AI Middleware Integration**:
+   - Normalize all detections into a common frame (`WGS84`, `ECI/ICRF`, or local `ENU`) before track-to-track fusion (see `references/sapient_and_kalman_fusion.md`).
+3. **Space-ROS / GNC & HIL Telemetry Gate**:
+   - Verify deterministic TF frame trees (`world -> base_link -> sensor_*`) with no cyclic transforms or uncalibrated static offsets before Hardware-in-the-Loop (HIL) runs.
+   - Chain with **`scientific-orbital-mechanics`** for orbital state priors and **`scientific-signal-and-telemetry`** for IMU/accelerometer FFT vibration & sampling-rate checks.
+4. **Optional AI Middleware Integration**:
    ```bash
    aimiddleware chat --skill spatial-sensor-fusion --prompt "Design Kalman track association across EO/IR and RF sensors"
    ```

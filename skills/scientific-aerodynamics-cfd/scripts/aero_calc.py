@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stdlib-only compressible flow regime and isentropic ratio calculator."""
+"""Stdlib-only compressible and rarefied flow regime calculator."""
 
 from __future__ import annotations
 
@@ -40,15 +40,51 @@ def flow_regime(velocity_m_s: float, temp_k: float, chord_m: float = 1.0, nu_m2_
     }
 
 
+def knudsen_regime(mean_free_path_m: float, char_length_m: float) -> dict[str, float | str]:
+    """Classify continuum vs. rarefied/VLEO flow via Knudsen number (Kn = lambda / L)."""
+    if mean_free_path_m <= 0 or char_length_m <= 0:
+        raise ValueError("mean_free_path_m and char_length_m must be positive")
+    kn = mean_free_path_m / char_length_m
+    if kn < 0.001:
+        regime = "continuum"
+        solver = "Navier-Stokes (SU2 / OpenFOAM)"
+    elif kn < 0.1:
+        regime = "slip"
+        solver = "Navier-Stokes with Maxwell/Smoluchowski slip BCs"
+    elif kn <= 10.0:
+        regime = "transitional"
+        solver = "DSMC (SPARTA / dsmcFoam)"
+    else:
+        regime = "free-molecular"
+        solver = "Free-Molecular / Test-Particle Monte Carlo (Sentaurus / ADBSat)"
+    return {
+        "mean_free_path_m": mean_free_path_m,
+        "char_length_m": char_length_m,
+        "knudsen": float(f"{kn:.4e}"),
+        "rarefied_regime": regime,
+        "recommended_solver": solver,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Aerodynamics flow regime calculator.")
+    parser = argparse.ArgumentParser(description="Aerodynamics & rarefied flow calculator.")
     sub = parser.add_subparsers(dest="cmd", required=True)
+
     p_reg = sub.add_parser("regime")
     p_reg.add_argument("--velocity-m-s", type=float, required=True)
     p_reg.add_argument("--temp-k", type=float, default=288.15)
     p_reg.add_argument("--chord-m", type=float, default=1.0)
+
+    p_kn = sub.add_parser("knudsen")
+    p_kn.add_argument("--mean-free-path-m", type=float, required=True)
+    p_kn.add_argument("--char-length-m", type=float, required=True)
+
     args = parser.parse_args(argv)
-    print(json.dumps(flow_regime(args.velocity_m_s, args.temp_k, args.chord_m), indent=2))
+    if args.cmd == "regime":
+        res = flow_regime(args.velocity_m_s, args.temp_k, args.chord_m)
+    else:
+        res = knudsen_regime(args.mean_free_path_m, args.char_length_m)
+    print(json.dumps(res, indent=2))
     return 0
 
 

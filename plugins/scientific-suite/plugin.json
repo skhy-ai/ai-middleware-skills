@@ -1,0 +1,21 @@
+{
+  "name": "scientific-suite",
+  "version": "1.0.0",
+  "description": "Chained scientific, aerospace, CFD/VLEO, signal-processing, sensor-fusion, geospatial, CAD, and constraint-gated engineering tradeoff suite.",
+  "skills": [
+    "scientific-orbital-mechanics",
+    "scientific-aerodynamics-cfd",
+    "scientific-signal-and-telemetry",
+    "scientific-drug-discovery",
+    "scientific-deep-research",
+    "spatial-sensor-fusion",
+    "geospatial-3d-simulator",
+    "parametric-3d-cad-workbench",
+    "constraint-gated-decision-brief"
+  ],
+  "suggestedPrompts": [
+    "Run a VLEO orbital drag vs. ABEP thrust closure check and classify Knudsen flow regime",
+    "Inspect 200 Hz IMU/accelerometer telemetry for structural resonance peaks and unit consistency",
+    "Chain geospatial site-suitability scoring with a constraint-gated engineering decision brief"
+  ]
+}

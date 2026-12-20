@@ -1,6 +1,6 @@
 # AI Middleware Skills (`skhy-ai/ai-middleware-skills`)
 
-Official agentic skills repository for **AI Middleware** (`aimiddleware`), **Architecture Graph & E2E Suite** (`arch-graph-suite`), **Demo Video Creator**, and **Scientific & Domain** workflows.
+Official agentic skills repository for **AI Middleware** (`aimiddleware`), **Architecture Graph & E2E Suite** (`arch-graph-suite`), **Scientific & Aerospace Suite** (`scientific-suite`), **Multi-Repo Release Distribution**, and **Demo Video Creator** workflows (**34 skills** in `skills.json`).
 
 ## Install Any Skill via AI Middleware CLI
 
@@ -37,6 +37,10 @@ flowchart LR
     E2E["e2e-test-scaffold-and-autofix (Independent) -.-> e2e-test-arch-review-bridge -> arch-graph-code-review-and-quality"]
     DVC["demo-video-creator -> arch-graph-init / arch-graph-planner"]
   end
+  subgraph G4["4. Release & Scientific Chained Suites"]
+    REL["cross-platform-installer + electron-desktop-ship + repo-history-sanitizer -> multi-repo-release-distribution"]
+    SCI["scientific-suite (9 Chained Skills): orbital + cfd + signal + fusion + geospatial + cad + decision-brief + drug + deep-research"]
+  end
 ```
 
 ### Complete Skill Inventory & Dependency Matrix
@@ -63,9 +67,11 @@ These skills have **no cross-skill dependencies** and can be installed and run i
 | `parametric-3d-cad-workbench` | Scientific & Domain | **Independent** | Python 3.10+ (offline Three.js / STL) | `aimiddleware skills install parametric-3d-cad-workbench` |
 | `scientific-drug-discovery` | Scientific & Domain | **Independent** | Python 3.10+ (RDKit optional) | `aimiddleware skills install scientific-drug-discovery` |
 | `scientific-deep-research` | Scientific & Domain | **Independent** | None (literature synthesis workflow) | `aimiddleware skills install scientific-deep-research` |
-| `scientific-orbital-mechanics` | Scientific & Domain | **Independent** | Python 3.10+ | `aimiddleware skills install scientific-orbital-mechanics` |
-| `scientific-aerodynamics-cfd` | Scientific & Domain | **Independent** | Python 3.10+ (SU2/OpenFOAM optional) | `aimiddleware skills install scientific-aerodynamics-cfd` |
-| `spatial-sensor-fusion` | Scientific & Domain | **Independent** | Python 3.10+ | `aimiddleware skills install spatial-sensor-fusion` |
+| `scientific-orbital-mechanics` | Scientific & Domain | **Independent** | Python 3.10+ (Hohmann & VLEO/ABEP closure) | `aimiddleware skills install scientific-orbital-mechanics` |
+| `scientific-aerodynamics-cfd` | Scientific & Domain | **Independent** | Python 3.10+ (Mach, Knudsen, SU2/OpenFOAM) | `aimiddleware skills install scientific-aerodynamics-cfd` |
+| `scientific-signal-and-telemetry` | Science & Research | **Independent** | Python 3.10+ (Hann FFT, Nyquist, SI units) | `aimiddleware skills install scientific-signal-and-telemetry` |
+| `spatial-sensor-fusion` | Scientific & Domain | **Independent** | Python 3.10+ (Kalman/SAPIENT + Space-ROS TF) | `aimiddleware skills install spatial-sensor-fusion` |
+| `multi-repo-release-distribution` | CLI & Ops | **Chained** | `gh`, `git-lfs`, delegates to `cross-platform-installer`, `electron-desktop-ship`, `repo-history-sanitizer` | `aimiddleware skills install multi-repo-release-distribution` |
 
 #### B. AI Middleware CLI Ops (**Dependent on `aimiddleware` CLI**)
 These skills can be used **independently of each other**, but require the **`aimiddleware`** CLI/runtime installed locally:
@@ -117,3 +123,7 @@ For commercial/IP-protected distribution, separate the **thin local client** fro
 bash ./plugins/arch-graph-suite/install.sh
 ```
 See [plugins/arch-graph-suite/README.md](plugins/arch-graph-suite/README.md) for the chained stage gates and `-AllIDEs` / `--all-ides` options.
+
+## Scientific Suite Plugin (`scientific-suite`)
+
+`plugins/scientific-suite/` chains 9 literature-grounded scientific and engineering skills (`scientific-orbital-mechanics`, `scientific-aerodynamics-cfd`, `scientific-signal-and-telemetry`, `scientific-drug-discovery`, `scientific-deep-research`, `spatial-sensor-fusion`, `geospatial-3d-simulator`, `parametric-3d-cad-workbench`, `constraint-gated-decision-brief`) with verified formulas (Harris 1978, Tsien 1946, Vallado / WGS 84, Crisp/Romano VLEO ABEP). See [plugins/scientific-suite/README.md](plugins/scientific-suite/README.md).

@@ -290,6 +290,24 @@
       "tags": ["testing", "architecture", "code-review", "triage", "arch-graph"],
       "path": "plugins/arch-graph-suite/skills/e2e-test-arch-review-bridge",
       "installCommand": "aimiddleware skills install e2e-test-arch-review-bridge"
+    },
+    {
+      "slug": "multi-repo-release-distribution",
+      "name": "Multi-Repo Release & Landing Distribution",
+      "category": "CLI & Ops",
+      "description": "End-to-end multi-repo release and landing-page distribution workflow for massive cross-platform installers: preflight checks, artifact harvesting and >2 GB splitting, hybrid GitHub Releases + Git LFS worktree staging, HEAD-verified download links, and PR promotion.",
+      "tags": ["release", "github-releases", "git-lfs", "worktree", "installers", "landing-page"],
+      "path": "skills/multi-repo-release-distribution",
+      "installCommand": "aimiddleware skills install multi-repo-release-distribution"
+    },
+    {
+      "slug": "scientific-signal-and-telemetry",
+      "name": "Scientific Signal & Telemetry Diagnostics",
+      "category": "Science & Research",
+      "description": "Tool-agnostic spectral vibration FFT diagnostics, Nyquist/aliasing verification, and deterministic SI/aerospace unit conversion for experimental telemetry and HIL runs.",
+      "tags": ["fft", "signal-processing", "telemetry", "units", "vibration", "nyquist"],
+      "path": "skills/scientific-signal-and-telemetry",
+      "installCommand": "aimiddleware skills install scientific-signal-and-telemetry"
     }
   ]
 }
