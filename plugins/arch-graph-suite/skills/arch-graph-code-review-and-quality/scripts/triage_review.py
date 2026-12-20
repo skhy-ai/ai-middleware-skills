@@ -58,6 +58,13 @@ def _is_test_module(mid: str) -> bool:
     return "/tests/" in f"/{mid}" or name.startswith("test_") or ".test." in name or ".spec." in name or name.endswith("_test.go")
 
 
+def _symbol_missing_doc(sym: dict[str, Any]) -> bool:
+    """Consume arch_graph.py's canonical doc_status; legacy fallback for pre-tier graphs only."""
+    if "doc_status" in sym:
+        return sym["doc_status"] == "missing"
+    return not sym.get("docstring") and not sym["name"].split(".")[-1].startswith("_")
+
+
 def _load_ignore_cfg(repo: Path) -> tuple[list[str], set[str]]:
     cfg_path = repo / ".arch-graph-ignore.json"
     if not cfg_path.is_file():
@@ -158,10 +165,7 @@ def generate_triage(
 
         in_scope_for_docs = (changed is None or mid in changed) and not is_test
         if in_scope_for_docs:
-            missing_syms = [
-                s for s in mod.get("symbols", [])
-                if not s.get("docstring") and not s["name"].split(".")[-1].startswith("_")
-            ]
+            missing_syms = [s for s in mod.get("symbols", []) if _symbol_missing_doc(s)]
             if not mod.get("docstring") or missing_syms:
                 first_sym = missing_syms[0] if missing_syms else None
                 lr = f"L{first_sym['start_line']}-L{first_sym['end_line']}" if first_sym else "L1-L30"
@@ -170,8 +174,9 @@ def generate_triage(
                     "module": mid, "line_range": lr, "severity": "Docs",
                     "missing_module_doc": not bool(mod.get("docstring")),
                     "missing_symbols": [s["name"] for s in missing_syms[:10]],
-                    "reason": "Missing module or public symbol docstring / why-comment",
-                    "recommended_action": "Add concise docstrings/why-comments per documentation-and-adrs (or confirm deletion if unused/orphan)",
+                    "tier1_symbols": [s["name"] for s in missing_syms if s.get("doc_tier", 1 if "." not in s["name"] else 2) == 1][:10],
+                    "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+                    "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs §Docstring Tiers (or confirm deletion if unused/orphan)",
                 })
 
         if mid in orphan_mods:

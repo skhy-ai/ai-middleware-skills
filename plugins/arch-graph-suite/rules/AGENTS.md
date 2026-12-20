@@ -14,9 +14,12 @@ When `arch-graph-suite` is active in a repository, chain skills in this exact or
 
 ## Stage 3 — Implement (Targeted Slice Edits)
 - **Trigger**: User approves Stage 2 plan.
-- **Actions**: Edit ONLY the approved `file:start-end` slices and update docstrings/*why*-comments.
+- **Actions**: Edit ONLY the approved `file:start-end` slices and update docstrings/*why*-comments. (Planned: dedicated `arch-graph-implementation` skill — not yet shipped, see `../README.md` §Modularity & Guardrails.)
 
 ## Stage 4 — Sync, Triage & Review (`arch-graph-review` -> `arch-graph-code-review-and-quality` -> `code-review-and-quality`)
 - **Trigger**: Automatically after Stage 3 edits complete.
 - **Actions**: Run incremental `arch_graph.py sync`, run `triage_review.py generate` (`review-triage.md` & `review-triage.json`) and `triage_review.py package-context` (`.build/review-context.json`), then delegate via `invoke_subagent` to the bundled `code-review-and-quality` and `documentation-and-adrs` skills.
 - **User Gate 3 (Pause)**: Present `review-triage.md` (What to Fix vs. What NOT to Fix), prioritized 5-axis findings, and `orphan_candidates`. Wait for explicit user confirmation before applying optional fixes or deleting any orphan code.
+
+## Modularity Guardrails
+Follow the single-owner contract in `../README.md` §Modularity & Guardrails: one owner per artifact/script/gate, skills orchestrate while scripts compute, reference sibling skill sections instead of copying instructions, and extend an existing skill with a named mode (with its negative trigger) before creating any new skill.

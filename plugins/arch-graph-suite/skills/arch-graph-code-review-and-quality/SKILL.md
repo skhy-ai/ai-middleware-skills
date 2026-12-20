@@ -5,14 +5,14 @@ description: >-
   Generates post-graph review triage artifacts classifying What to Fix (cycles,
   oversized modules, untested hotspots, missing docstrings, orphan candidates)
   vs. What NOT to Fix (roots, ignored dirs, healthy unchanged modules), packages
-  bounded slices for bundled code-review-and-quality, and pauses at User Gate 3.
+  bounded slices, and hands off to arch-graph-review (sole owner of User Gate 3).
 ---
 
 # Architecture Graph Triage & Code Review (Stage 4)
 
 ## Overview
 
-Bridges graph generation (`graph.json`) with **`code-review-and-quality`**. Instead of wasting tokens reading whole files during code review, it deterministically emits **What to Fix** vs. **What NOT to Fix** triage artifacts and hands bounded line-range slices directly to `code-review-and-quality`.
+Bridges graph generation (`graph.json`) with **`code-review-and-quality`** (via `arch-graph-review`). Instead of wasting tokens reading whole files during code review, it deterministically emits **What to Fix** vs. **What NOT to Fix** triage artifacts and bounded line-range slices, then hands off — it never delegates, edits, or gates by itself (README §Modularity G6).
 
 ## Dependencies (Bundled Sibling Paths)
 
@@ -36,19 +36,16 @@ uv run --no-project "<skill_dir>/scripts/triage_review.py" package-context --tri
 ### 2. Generate Fix vs. Do-Not-Fix Artifacts & Bounded Context
 - Run `triage_review.py generate` (pass `--before .build/graph-before.json` when available) and `triage_review.py package-context`.
 
-### 3. Pass Results to Bundled `code-review-and-quality`
-Invoke a subagent (`invoke_subagent`, `TypeName: "code-reviewer"`, `Role: "Graph-Guided Code Reviewer"`) whose prompt **explicitly instructs** it to:
-1. Read `<skill_dir>/../code-review-and-quality/SKILL.md` and `<skill_dir>/../documentation-and-adrs/SKILL.md`.
-2. Review `docs/architecture/review-triage.md` and `.build/review-context.json` (using `<skill_dir>/../arch-graph-planner/scripts/arch_graph.py read-segment` only if an extra slice is needed).
-3. Respect **What NOT to Fix** (`declared_roots`, `ignored_directories`, `dynamic_hooks` including `ui_handler`/`service_call`/`export`, `healthy_unchanged`).
-4. Review `orphan_candidates` (which includes both `orphans.modules` and unreferenced `orphans.symbols`) and produce prioritized five-axis review findings (`Critical`, `Required`, `Nit`).
+### 3. Hand Off Artifacts to `arch-graph-review` (Do NOT Delegate Here)
+This skill **only generates artifacts** (`review-triage.md`/`.json`, `.build/review-context.json`); it never invokes subagents, edits code, or pauses at a gate. Return the artifacts to **`arch-graph-review`**, the single owner of the `code-review-and-quality` delegation and User Gate 3 (README §Modularity G6) — the reviewer there respects **What NOT to Fix** and reviews `orphan_candidates`. Callers such as `e2e-test-arch-review-bridge` likewise hand off to `arch-graph-review` instead of delegating themselves.
 
-## Stage Transition & User Gate 3 (MANDATORY)
+## Stage Transition (No Gate Here)
 
-1. Present `docs/architecture/review-triage.md`, the `code-review-and-quality` findings, and any `orphan_candidates` (with `impact` counts).
-2. **Pause and ask the user** before applying optional refactors or deleting any orphan modules/functions (or adding intentional ones to `.arch-graph-ignore.json`).
+1. Hand `docs/architecture/review-triage.md`, `docs/architecture/review-triage.json`, and `.build/review-context.json` to **`arch-graph-review`** (or the caller that invoked this skill).
+2. `arch-graph-review` alone delegates to `code-review-and-quality`, presents findings + `orphan_candidates` (with `impact` counts), and pauses at **User Gate 3** before any optional refactor or deletion.
 
 ## Common Mistakes
 - Running full `build` instead of incremental `sync` before triage.
 - Reading raw `graph.json` or whole large files instead of `review-triage.md` + `.build/review-context.json`.
 - Auto-deleting orphan candidates without explicit user confirmation.
+- Invoking the `code-reviewer` subagent from this skill (delegation is owned solely by `arch-graph-review`, G6) or recomputing doc gaps locally instead of consuming `doc_tier`/`doc_status` from `graph.json`.

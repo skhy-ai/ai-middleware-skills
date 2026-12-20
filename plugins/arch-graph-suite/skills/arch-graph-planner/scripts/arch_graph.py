@@ -609,6 +609,40 @@ def _load_ignore_config(repo: Path) -> tuple[set[str], set[str]]:
         return set(), set()
 
 
+def _is_test_module_id(mid: str) -> bool:
+    name = Path(mid).name.lower()
+    return "/tests/" in f"/{mid}" or name.startswith("test_") or ".test." in name or ".spec." in name or name.endswith("_test.go")
+
+
+def _classify_symbol_doc(mid: str, lang: str, sym: dict[str, Any]) -> tuple[int, str, str]:
+    """Canonical doc-gap classification (single source; see README §Modularity G1/G3).
+
+    Tier 1: exported/top-level public API — docstring required.
+    Tier 2: internal public symbol — brief why/docstring required.
+    Tier 3: exempt (private/dunder, test module, property accessor) — never flagged.
+    Returns (doc_tier, doc_status, doc_exempt_reason); status is documented|missing|exempt.
+    """
+    leaf = sym["name"].split(".")[-1]
+    decs = [str(d).lower() for d in sym.get("decorators", [])]
+    is_tier1_surface = "export" in decs or (lang == "python" and "." not in sym["name"])
+    if sym.get("docstring"):
+        return (1 if is_tier1_surface else 2), "documented", ""
+    if leaf.startswith("_"):
+        return 3, "exempt", "private_or_dunder"
+    if _is_test_module_id(mid):
+        return 3, "exempt", "test_module"
+    if any(d == "property" or d.endswith("property") or ".setter" in d or ".getter" in d or ".deleter" in d for d in decs):
+        return 3, "exempt", "property_accessor"
+    return (1 if is_tier1_surface else 2), "missing", ""
+
+
+def _symbol_missing_doc(sym: dict[str, Any]) -> bool:
+    """True iff sym is a canonical doc gap. Falls back to the legacy predicate for pre-tier graphs."""
+    if "doc_status" in sym:
+        return sym["doc_status"] == "missing"
+    return not sym.get("docstring") and not sym["name"].split(".")[-1].startswith("_")
+
+
 def _finalize_graph(repo: Path, modules_map: dict[str, dict[str, Any]], custom_roots: list[str] | None = None) -> dict[str, Any]:
     _, cfg_roots = _load_ignore_config(repo)
     roots_set = cfg_roots | {r.replace("\\", "/") for r in (custom_roots or [])}
@@ -674,12 +708,18 @@ def _finalize_graph(repo: Path, modules_map: dict[str, dict[str, Any]], custom_r
         and not s.get("external_calls")
         and s["name"].split(".")[-1] not in all_called
     ]
+    for mid, mod in modules_map.items():
+        for s in mod["symbols"]:
+            tier, status, reason = _classify_symbol_doc(mid, mod.get("language", ""), s)
+            s["doc_tier"] = tier
+            s["doc_status"] = status
+            s["doc_exempt_reason"] = reason
     missing_docs = sum(1 for m in modules_map.values() if not m["docstring"])
     missing_symbol_docs = sum(
         1
         for m in modules_map.values()
         for s in m["symbols"]
-        if not s.get("docstring") and not s["name"].split(".")[-1].startswith("_")
+        if _symbol_missing_doc(s)
     )
 
     return {
@@ -1121,6 +1161,8 @@ const dirSel = document.getElementById("dirFilter");
 dirs.forEach(d => {{ const o = document.createElement("option"); o.value = d; o.textContent = d; dirSel.appendChild(o); }});
 dirSel.onchange = () => {{ dirScope = dirSel.value; renderAll(); }};
 
+const isMissingDoc = s => s.doc_status ? s.doc_status === "missing" : (!s.docstring && !s.name.split(".").pop().startsWith("_"));
+
 function modMatchesFilter(id) {{
   const m = GRAPH.modules[id];
   const q = document.getElementById("search").value.trim().toLowerCase();
@@ -1133,7 +1175,7 @@ function modMatchesFilter(id) {{
   if (filterMode === "fix" && getTriageFlags(id).length === 0) return false;
   if (filterMode === "root" && !m.is_root) return false;
   if (filterMode === "nodoc") {{
-    const hasMissingSym = m.symbols.some(s => !s.docstring && !s.name.split(".").pop().startsWith("_"));
+    const hasMissingSym = m.symbols.some(isMissingDoc);
     if (m.docstring && !hasMissingSym) return false;
   }}
   if (!q) return true;
@@ -1151,7 +1193,7 @@ function renderSidebar() {{
     const m = GRAPH.modules[id];
     const flags = getTriageFlags(id);
     const isOrph = ORPHAN_MODS.has(id);
-    const missingSymCount = m.symbols.filter(s => !s.docstring && !s.name.split(".").pop().startsWith("_")).length;
+    const missingSymCount = m.symbols.filter(isMissingDoc).length;
     const primaryBadge = isOrph ? '<span class="badge b-orphan">orphan</span>' : (flags.length ? `<span class="badge b-fix">${{flags[0]}}</span>` : (m.is_root ? '<span class="badge b-root">root</span>' : ''));
     const docBadge = (!m.docstring || missingSymCount > 0) ? `<span class="badge b-nodoc" title="Missing module or public symbol docstring/comment">no-doc${{missingSymCount ? ` (${{missingSymCount}})` : ""}}</span>` : '';
     const b = primaryBadge + docBadge;
@@ -1379,8 +1421,8 @@ function renderGlobalMap() {{
     svg += `<rect x="${{cp.x}}" y="${{cp.y}}" width="${{cp.w}}" height="${{cp.h}}" rx="8" fill="#ffffff" stroke="${{stroke}}" stroke-width="1.5" ${{dash}}/>`;
     svg += `<rect x="${{cp.x}}" y="${{cp.y}}" width="${{cp.w}}" height="24" rx="8" fill="${{hdrFill}}"/>`;
     svg += `<text x="${{cp.x+10}}" y="${{cp.y+16}}" font-size="11" font-weight="700" fill="#0f172a">${{esc(shortName)}}</text>`;
-    const hasMissingSym = m.symbols.some(s => !s.docstring && !s.name.split(".").pop().startsWith("_"));
-    if (!m.docstring || hasMissingSym) svg += `<circle cx="${{cp.x + cp.w - 12}}" cy="${{cp.y + 12}}" r="4" fill="#d97706"><title>${{!m.docstring ? "Missing module docstring/comment" : "Missing public symbol docstring/comment"}}</title></circle>`;
+    const hasMissingSym = m.symbols.some(isMissingDoc);
+    if (!m.docstring || hasMissingSym) svg += `<circle cx="${{cp.x + cp.w - 12}}" cy="${{cp.y + 12}}" r="4" fill="#d97706"><title>${{!m.docstring ? "Missing module docstring/comment" : "Missing tier-1/2 symbol docstring/comment"}}</title></circle>`;
     svg += `</g>`;
 
     m.symbols.slice(0, 28).forEach(s => {{
@@ -1394,7 +1436,7 @@ function renderGlobalMap() {{
       svg += `<g class="node-rect ${{nDim}}" style="cursor:pointer" onclick="event.stopPropagation();focusNode('${{nk}}')">`;
       svg += `<rect x="${{np.x}}" y="${{np.y}}" width="${{np.w}}" height="${{np.h}}" rx="5" fill="${{fill}}" stroke="${{brd}}" stroke-width="${{sw}}"/>`;
       svg += `<text x="${{np.x+7}}" y="${{np.y+15}}" font-size="10.5" fill="#0f172a">${{esc(s.name.slice(0, 26))}} <tspan fill="#64748b">L${{s.start_line}}</tspan></text>`;
-      if (!s.docstring) svg += `<circle cx="${{np.x + np.w - 8}}" cy="${{np.y + 11}}" r="3" fill="#d97706"><title>Missing symbol docstring/comment</title></circle>`;
+      if (isMissingDoc(s)) svg += `<circle cx="${{np.x + np.w - 8}}" cy="${{np.y + 11}}" r="3" fill="#d97706"><title>Missing tier-1/2 symbol docstring/comment</title></circle>`;
       svg += `</g>`;
     }});
   }});
@@ -1607,7 +1649,7 @@ function renderInspector() {{
       <div style="font-size:11px;color:var(--muted)">${{esc(mid)}} ${{badgeHtml}}</div>
       <h3 style="margin:4px 0 8px 0;font-size:15px;">${{esc(sym ? sym.name : mid)}}</h3>
       ${{sym ? `<div><code>L${{sym.start_line}}-L${{sym.end_line}}</code> • ${{sym.kind}}</div>` : `<div>${{m.lines}} lines • ${{m.language}}</div>`}}
-      <p>${{esc(sym ? sym.docstring : m.docstring) || "<em style='color:var(--muted)'>No docstring</em>"}}</p>
+      <p>${{esc(sym ? sym.docstring : m.docstring) || (sym && sym.doc_status === "exempt" ? "<em style='color:var(--muted)'>Doc exempt (tier-3: " + esc(sym.doc_exempt_reason || "exempt") + ")</em>" : "<em style='color:var(--muted)'>No docstring</em>")}}</p>
       <button class="pill" onclick="openSequenceFor('${{mid}}','${{sym ? sym.name : ''}}')">View Sequence Flow</button>
     </div>
     <div class="card"><strong>Incoming Callers (${{callers.length}})</strong><div style="margin-top:6px;">${{lnk(callers, true)}}</div></div>
@@ -1662,7 +1704,7 @@ def summarize_graph(graph: dict[str, Any]) -> str:
     hubs = sorted(graph["modules"].items(), key=lambda kv: len(kv[1]["imported_by"]), reverse=True)[:5]
     missing_doc_mods = [
         mid for mid, m in sorted(graph["modules"].items())
-        if not m["docstring"] or any(not s.get("docstring") and not s["name"].split(".")[-1].startswith("_") for s in m["symbols"])
+        if not m["docstring"] or any(_symbol_missing_doc(s) for s in m["symbols"])
     ]
     lines = [
         f"Repo: {graph['repo']}",

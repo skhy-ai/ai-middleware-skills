@@ -51,5 +51,35 @@ def test_triage_separates_fix_and_do_not_fix(tmp_path: Path):
     assert any("fn_a" in s["excerpt"] for s in ctx["slices"])
 
 
+def test_triage_consumes_canonical_doc_status(tmp_path: Path):
+    # Canonical doc_tier/doc_status from arch_graph.py is consumed as-is:
+    # an "exempt" symbol with an empty docstring must NOT be flagged,
+    # and tier-1 gaps are surfaced separately from tier-2 gaps.
+    g = {
+        "repo": str(tmp_path),
+        "parse_errors": [],
+        "orphans": {"modules": [], "symbols": []},
+        "modules": {
+            "api.py": {
+                "lines": 10, "docstring": "", "imports": [], "imported_by": [],
+                "is_root": False,
+                "symbols": [
+                    {"name": "public_api", "start_line": 2, "end_line": 3, "docstring": "", "decorators": [], "doc_tier": 1, "doc_status": "missing", "doc_exempt_reason": ""},
+                    {"name": "Helper.method", "start_line": 5, "end_line": 6, "docstring": "", "decorators": [], "doc_tier": 2, "doc_status": "missing", "doc_exempt_reason": ""},
+                    {"name": "_private", "start_line": 8, "end_line": 9, "docstring": "", "decorators": [], "doc_tier": 3, "doc_status": "exempt", "doc_exempt_reason": "private_or_dunder"},
+                ],
+            },
+        },
+    }
+    triage = generate_triage(g, tmp_path)
+    doc_items = triage["what_to_fix"]["missing_docstrings"]
+    assert len(doc_items) == 1
+    item = doc_items[0]
+    assert item["module"] == "api.py"
+    assert item["missing_symbols"] == ["public_api", "Helper.method"]
+    assert item["tier1_symbols"] == ["public_api"]
+    assert "_private" not in item["missing_symbols"]
+
+
 def test_cli_fails_loudly_on_missing_graph(tmp_path: Path):
     assert cli_main(["generate", "--graph", str(tmp_path / "missing.json"), "--repo", str(tmp_path)]) == 1

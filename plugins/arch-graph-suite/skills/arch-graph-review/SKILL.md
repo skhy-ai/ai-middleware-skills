@@ -30,4 +30,4 @@ Runs after every code edit to keep `docs/architecture/` synchronized and chain d
 2. **Generate Fix vs. Do-Not-Fix Triage & Package Bounded Context**:
    Follow `<skill_dir>/../arch-graph-code-review-and-quality/SKILL.md` (`triage_review.py generate` + `package-context`). Triage surfaces both `orphans.modules` and `orphans.symbols` under `orphan_candidates`, while UI/IPC/API-wired handlers remain protected under `dynamic_hooks`.
 3. **Hand Off to `code-review-and-quality` & Pause at User Gate 3**:
-   Delegate the 5-axis review via `invoke_subagent` on `.build/review-context.json`, then pause for explicit user confirmation before applying optional fixes or deleting any `orphan_candidates`.
+   This skill is the **sole owner** of the `code-reviewer` delegation (README §Modularity G6): `arch-graph-code-review-and-quality` only generates artifacts and `e2e-test-arch-review-bridge` only injects test results — neither delegates or gates. Delegate the 5-axis review via `invoke_subagent` on `.build/review-context.json`, then pause for explicit user confirmation before applying optional fixes or deleting any `orphan_candidates`.

@@ -193,6 +193,46 @@ def test_incremental_sync_and_read_segment_fallback(tmp_path: Path):
     assert seg_fb["end_line"] == 1
 
 
+def test_doc_tier_classification_is_canonical(tmp_path: Path):
+    _create_polyglot_repo(tmp_path)
+    g = build_graph(tmp_path)
+
+    def sym(mid: str, name: str) -> dict:
+        return next(s for s in g["modules"][mid]["symbols"] if s["name"] == name)
+
+    # Tier 1: Python top-level API / TS exported — documented or missing, never exempt
+    assert sym("app/core.py", "compute_score")["doc_tier"] == 1
+    assert sym("app/core.py", "compute_score")["doc_status"] == "documented"
+    assert sym("packages/vidur/src/vidur/helper.py", "vidur_ping")["doc_tier"] == 1
+    assert sym("packages/vidur/src/vidur/helper.py", "vidur_ping")["doc_status"] == "missing"
+    assert sym("ui/helper.ts", "formatLabel")["doc_tier"] == 1
+    assert sym("ui/helper.ts", "formatLabel")["doc_status"] == "missing"
+
+    # Tier 2: methods/internal — brief why required, flagged when missing
+    assert sym("app/core.py", "Scorer.score")["doc_status"] == "documented"
+    assert sym("app/core.py", "BaseScorer.base_val")["doc_tier"] == 2
+    assert sym("app/core.py", "BaseScorer.base_val")["doc_status"] == "missing"
+    assert sym("ui/helper.ts", "Formatter.trimText")["doc_status"] == "missing"
+
+    # Tier 3: test symbols are exempt and never counted as missing docs
+    t = sym("tests/test_core.py", "test_compute")
+    assert t["doc_tier"] == 3 and t["doc_status"] == "exempt"
+    assert t["doc_exempt_reason"] == "test_module"
+
+    # Summary count is derived from the canonical classification, not a recomputed predicate
+    canonical_missing = sum(
+        1 for m in g["modules"].values() for s in m["symbols"] if s["doc_status"] == "missing"
+    )
+    assert g["summary"]["missing_symbol_docstrings"] == canonical_missing
+
+    # Explorer consumes doc_status via the isMissingDoc helper (single source), not the legacy predicate
+    html_doc = render_explorer_html(g)
+    assert "isMissingDoc" in html_doc
+    assert 's.doc_status === "missing"' in html_doc
+    # Legacy predicate survives only inside the isMissingDoc fallback (for pre-tier graphs), nowhere else
+    assert html_doc.count('!s.docstring && !s.name.split(".").pop().startsWith("_")') == 1
+
+
 def test_cli_sync_sequence_and_read_segment(tmp_path: Path):
     _create_polyglot_repo(tmp_path)
     g_path = tmp_path / "docs" / "architecture" / "graph.json"

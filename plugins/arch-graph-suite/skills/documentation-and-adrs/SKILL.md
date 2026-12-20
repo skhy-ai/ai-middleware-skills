@@ -134,6 +134,22 @@ function calculateTotal(items: CartItem[]): number {
 // const oldImplementation = () => { ... }  ← Delete it, git has history
 ```
 
+### Docstring Tiers (Canonical Policy — arch-graph-suite)
+
+The architecture graph (`arch-graph-planner/scripts/arch_graph.py`, the single source for this policy) classifies every symbol into a doc tier and emits `doc_tier` / `doc_status` (`documented`|`missing`|`exempt`) / `doc_exempt_reason` into `graph.json`. Write to the tier — this resolves the apparent tension between "every public symbol needs a docstring" and "don't comment self-evident code":
+
+| Tier | Symbols | Requirement |
+|---|---|---|
+| **Tier 1** | Exported / top-level public API (Python top-level functions/classes; JS/TS `export`ed symbols) | **Must** have a docstring/JSDoc: purpose (why), params/returns, thrown errors, one `@example` when non-trivial. Flagged as `nodoc` if missing. |
+| **Tier 2** | Internal public symbols (methods, non-exported module functions) | **Brief** why-comment or one-line docstring. Concise intent beats completeness; restating the signature is not enough. Flagged if missing. |
+| **Tier 3** | Exempt: private/dunder (`_`-prefixed), test modules, `@property` accessors | **Write nothing.** These are classified `exempt` in the graph and must never be flagged as `nodoc`; do not add filler docs to silence a badge. |
+
+Rules of engagement:
+- Tier 1/2 docs explain *why* and contract (preconditions, side effects, ordering), never restate the name/signature (see *When to Comment* above).
+- If a symbol seems Tier 3 but carries a non-obvious constraint, add a *why*-comment at the site — the tier governs the docstring requirement, not your judgment.
+- Graph consumers (`summary`, triage, `explorer.html`) must consume `doc_status`/`doc_tier` from `graph.json` rather than recomputing predicates; only pre-tier graphs fall back to the legacy "non-`_` + empty docstring" check.
+- To exempt a new category (e.g. generated code), change the classifier in `arch_graph.py` once — never per-call-site workarounds.
+
 ### Document Known Gotchas
 
 ```typescript
@@ -291,6 +307,7 @@ After documenting:
 - [ ] ADRs exist for all significant architectural decisions
 - [ ] README covers quick start, commands, and architecture overview
 - [ ] API functions have parameter and return type documentation
+- [ ] Tier 1 (exported/top-level) symbols documented, Tier 2 internal symbols carry a brief *why*, and Tier 3 exempt symbols (private/dunder, tests, property accessors) carry no filler docs — per §Docstring Tiers / `doc_status` in `graph.json`
 - [ ] Known gotchas are documented inline where they matter
 - [ ] No commented-out code remains
 - [ ] Rules files (CLAUDE.md etc.) are current and accurate
