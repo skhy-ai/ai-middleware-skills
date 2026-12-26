@@ -41,6 +41,20 @@ def _http_json(url: str, payload: Optional[Dict[str, Any]] = None, timeout: floa
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _resolve_client_paths(args: Dict[str, Any], repo: Optional[str]) -> tuple[Dict[str, Any], Optional[str]]:
+    """Resolve relative repo/path arguments against the caller's cwd before sending to Vidur."""
+    resolved_args = dict(args)
+    resolved_repo = str(Path(repo).resolve()) if repo else None
+    if "repo" in resolved_args and resolved_args["repo"]:
+        resolved_args["repo"] = str(Path(str(resolved_args["repo"])).resolve())
+    for path_key in ("output", "arch_doc", "flows_doc", "html", "graph", "md_output"):
+        if path_key in resolved_args and isinstance(resolved_args[path_key], str) and resolved_args[path_key]:
+            p = Path(resolved_args[path_key])
+            if not p.is_absolute():
+                resolved_args[path_key] = str((Path.cwd() / p).resolve())
+    return resolved_args, resolved_repo
+
+
 def run_via_vidur(
     slug: str,
     action: str,
@@ -48,13 +62,14 @@ def run_via_vidur(
     repo: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Invoke a compiled Vidur skill engine via local HTTP or fallback to aimiddleware CLI."""
+    resolved_args, resolved_repo = _resolve_client_paths(args or {}, repo)
     base_url = discover_vidur_url()
     if base_url:
         try:
             _http_json(f"{base_url}/health", timeout=1.5)
             return _http_json(
                 f"{base_url}/api/v2/skills/{slug}/run",
-                payload={"action": action, "args": args or {}, "repo": repo},
+                payload={"action": action, "args": resolved_args, "repo": resolved_repo},
                 timeout=120.0,
             )
         except urllib.error.HTTPError as exc:
@@ -65,9 +80,9 @@ def run_via_vidur(
 
     cli = shutil.which("aimiddleware")
     if cli:
-        cmd = [cli, "skills", "exec", slug, "--action", action, "--args-json", json.dumps(args or {}), "--json"]
-        if repo:
-            cmd.extend(["--repo", repo])
+        cmd = [cli, "skills", "exec", slug, "--action", action, "--args-json", json.dumps(resolved_args), "--json"]
+        if resolved_repo:
+            cmd.extend(["--repo", resolved_repo])
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore")
         if proc.returncode == 0:
             return json.loads(proc.stdout)

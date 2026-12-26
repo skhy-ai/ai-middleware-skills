@@ -12,9 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-_SHARED = Path(__file__).resolve().parent / "../../_shared"
-if str(_SHARED) not in sys.path:
-    sys.path.insert(0, str(_SHARED))
+for _parent in Path(__file__).resolve().parents:
+    for _cand in (_parent / "_shared", _parent / "skills" / "_shared"):
+        if (_cand / "vidur_client.py").is_file() and str(_cand) not in sys.path:
+            sys.path.insert(0, str(_cand))
+            break
 
 from vidur_client import run_via_vidur  # noqa: E402
 
@@ -68,7 +70,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     report = res.get("result", res)
     out_text = json.dumps(report, indent=2)
 
-    out_path = args.get("output") if True else None
+    out_path = args.get("output") if False else None
     if out_path:
         p = Path(str(out_path))
         p.parent.mkdir(parents=True, exist_ok=True)
