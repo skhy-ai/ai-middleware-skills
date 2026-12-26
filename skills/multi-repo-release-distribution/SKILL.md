@@ -92,6 +92,14 @@ python "<skill_dir>/scripts/release_flow_cli.py" verify-links `
   --output .build/verify-links.json
 ```
 
+### Stage 5 — Post-Release `.git` & LFS Hygiene
+After release PRs merge, prune stale `.git/lfs/objects` and loose `.git/objects` on the build and landing repositories using `repo-history-sanitizer` so multi-GB installer caches do not accumulate locally:
+
+```powershell
+python "<repo-history-sanitizer>/scripts/repo_sanitize.py" cleanup --repo ../ai-middleware-core --repo ../ai-middleware-landing-page --execute --prune-now
+python "<repo-history-sanitizer>/scripts/repo_sanitize.py" harden-lfs --repo ../ai-middleware-core --repo ../ai-middleware-landing-page
+```
+
 ## AI Middleware Workspace Defaults
 
 See `references/ai_middleware_defaults.md` for the concrete `skhy-ai` repo/worktree/branch mapping (`ai-middleware-core`, `ai-middleware-desktop-ui`, `ai-middleware-landing-page`, `ai-middleware-landing-installers`, `landing-transfer-0.3.0`, `ai-middleware-skills`).

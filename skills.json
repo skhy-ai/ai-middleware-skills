@@ -303,7 +303,7 @@
     {
       "slug": "scientific-signal-and-telemetry",
       "name": "Scientific Signal & Telemetry Diagnostics",
-      "category": "Science & Research",
+      "category": "Scientific & Domain",
       "description": "Tool-agnostic spectral vibration FFT diagnostics, Nyquist/aliasing verification, and deterministic SI/aerospace unit conversion for experimental telemetry and HIL runs.",
       "tags": ["fft", "signal-processing", "telemetry", "units", "vibration", "nyquist"],
       "path": "skills/scientific-signal-and-telemetry",

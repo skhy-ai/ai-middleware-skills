@@ -106,11 +106,48 @@ These skills can be used **independently of each other**, but require the **`aim
 - Skills execute **locally** using `uv`, Python 3.10+, Node.js, or the `aimiddleware` CLI.
 - `aimiddleware-hub-chat-mcp` helps you *configure and manage* MCP servers inside AI Middleware Hub, and `demo-video-creator` / `e2e-test-scaffold-and-autofix` optionally pair with `chrome-devtools-mcp` for live browser inspection.
 
-## Hosting & IP Protection Strategy (Remote MCP + Thin Client)
+## Hosting & IP Protection Strategy (Local Compiled Core + Remote MCP)
 
-For commercial/IP-protected distribution, separate the **thin local client** from the **proprietary execution engine**:
+To protect proprietary algorithms while keeping `ai-middleware-skills` open-source and easy to install (`aimiddleware skills install <slug>`), separate **thin open-source skill definitions** from **compiled/hosted execution engines** across two tiers:
+
+```mermaid
+flowchart LR
+  subgraph OSS["Open-Source Skill (ai-middleware-skills)"]
+    SKILL["SKILL.md + Schemas + Thin Shim"]
+  end
+  subgraph LOCAL["Tier 1: Local Compiled Core (ai-middleware-core binaries)"]
+    CLI["aimiddleware CLI (--json)"]
+    VIDUR["Vidur Daemon (port 8000+, compiled binary)\nskills_service + skills_engines + quantum_vault"]
+    WORKERS["Internal Daemons: DataS (8001+) / DataC (8002+) / Orchestrator (8003+)"]
+    UI["ai-middleware-desktop-ui (TaskSkillsPicker / featureGate)"]
+  end
+  subgraph CLOUD["Tier 2: Cloud SaaS (Optional)"]
+    RMCP["Remote MCP Server (mcp.aimiddleware.io)\nStreamable HTTP + Bearer API Key"]
+  end
+  SKILL -->|"aimiddleware CLI (--json)"| CLI --> VIDUR
+  SKILL -->|"localhost HTTP/MCP (.aimiddleware_daemons.json)"| VIDUR
+  UI --> VIDUR
+  VIDUR --> WORKERS
+  SKILL -.->|"Cloud-only proprietary tools"| RMCP
+```
+
+### Tier 1 — Local-First Compiled Core (`vidur` Daemon + Thin `SKILL.md`)
+
+1. **What Stays Open-Source vs. What Moves to `ai-middleware-core`**:
+   - **Open-source (`ai-middleware-skills`)**: `SKILL.md` workflow instructions, input/output JSON schemas, unit tests, and thin CLI/HTTP shims.
+   - **Proprietary (`ai-middleware-core` compiled binaries)**: Core execution engines (e.g., `packages/vidur/src/vidur/skills_engines/`), graph/triage/solver logic, and local entitlement/license checks (`vidur.quantum_vault` + `featureGate`), packaged into compiled `PyInstaller`/`Nuitka` binaries rather than readable `.py` scripts.
+2. **Why `vidur` Is the Single Skills Execution Host**:
+   - Out of the 4 compiled daemons (`vidur`, `datas`, `datac`, `orchestrator`), **Vidur** (`vidur.server`, base port `8000`) already owns `vidur/skills_service.py`, `vidur.db`, `/api/v2/skills`, `/api/v2/chat/sessions/{id}/skills`, and `/api/v2/mcp/*`.
+   - `vidur` acts as the single local gateway for attached skills and `ai-middleware-desktop-ui`, delegating internally to `datas` (`8001+`), `datac` (`8002+`), and `orchestrator` (`8003+`) as needed.
+3. **How Installed Skills Connect Locally**:
+   - **CLI Invocation (`--json`)**: `SKILL.md` instructs the agent to run `aimiddleware` CLI commands (e.g., `aimiddleware skills attach <slug>` / `aimiddleware ... --json`), which route via `api_client.py` to the local `vidur` binary.
+   - **Localhost HTTP / MCP Discovery**: Thin client shims read `.aimiddleware_daemons.json` (written by `daemon_manager.py`, which auto-shifts the 4-port series by `+10` if ports are busy) to resolve the active `vidur` port and call `http://127.0.0.1:<vidur_port>/api/v2/...` or local MCP tools.
+
+### Tier 2 — Remote MCP Server (`mcp.aimiddleware.io`)
+
+For cloud-only or enterprise SaaS capabilities that must never ship to client hardware:
 1. **`ai-middleware-landing-page` (`aimiddleware.io`)**: Hosts docs, user auth, API key issuance, billing, and thin plugin/skill downloads (`public/downloads/`).
-2. **Dedicated Remote MCP Server (`mcp.aimiddleware.io`)**: Runs proprietary graph indexing, triage, evaluation, and rendering engines on a dedicated container/VM backend (e.g., Cloud Run, Fly.io, Railway, or VPS) behind a **Streamable HTTP MCP** endpoint authenticated via Bearer API key—keeping core algorithms off client machines.
+2. **Dedicated Remote MCP Server (`mcp.aimiddleware.io`)**: Runs proprietary graph indexing, triage, evaluation, and rendering engines on a dedicated container/VM backend (e.g., Cloud Run, Fly.io, Railway, or VPS) behind a **Streamable HTTP MCP** endpoint authenticated via Bearer API key.
 
 ## Antigravity Plugin Bundle (`arch-graph-suite`)
 
