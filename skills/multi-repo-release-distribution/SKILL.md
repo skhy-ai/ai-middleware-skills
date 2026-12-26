@@ -39,10 +39,10 @@ Three delivery modes are supported via `--mode` (default: `hybrid`):
 
 ### Stage 1 — Preflight & Repo Sanitization
 1. Run **`repo-history-sanitizer`** (`repo_sanitize.py scan`) on each repo for >50 MB non-LFS blobs and secrets.
-2. Run `release_flow_cli.py preflight` to verify `gh auth` account, `git-lfs`, and no stale `.git/index.lock` files:
+2. Run `release_client.py preflight` to verify `gh auth` account, `git-lfs`, and no stale `.git/index.lock` files:
 
 ```powershell
-python "<skill_dir>/scripts/release_flow_cli.py" preflight `
+python "<skill_dir>/scripts/release_client.py" preflight `
   --repo ../ai-middleware-core `
   --repo ../ai-middleware-desktop-ui `
   --landing-repo ../ai-middleware-landing-page `
@@ -56,7 +56,7 @@ If `gh_active_user` mismatches `--expected-gh-user`, switch immediately with `gh
 After **`cross-platform-installer`** and/or **`electron-desktop-ship`** produce their artifacts, collect all labeled sources (`--source <component>=<dir>` or `--gh-run <component>:<owner/repo>:<run-id>`), generate `.sha256` sidecars, and split any artifact over 2000 MiB into 1000 MiB `.part00`.. chunks + `REASSEMBLE.md`:
 
 ```powershell
-python "<skill_dir>/scripts/release_flow_cli.py" harvest `
+python "<skill_dir>/scripts/release_client.py" harvest `
   --source cli=../ai-middleware-core/dist/installers `
   --source electron=../ai-middleware-desktop-ui/dist-electron `
   --dest-dir .build/release-stage `
@@ -67,7 +67,7 @@ python "<skill_dir>/scripts/release_flow_cli.py" harvest `
 Dry-run first (default) to inspect routing and URLs; pass `--execute` to create/upload the GitHub Release and/or stage, commit, and push the isolated landing worktree:
 
 ```powershell
-python "<skill_dir>/scripts/release_flow_cli.py" stage-publish `
+python "<skill_dir>/scripts/release_client.py" stage-publish `
   --mode hybrid `
   --manifest .build/harvest-manifest.json `
   --version 0.3.0 `
@@ -83,7 +83,7 @@ python "<skill_dir>/scripts/release_flow_cli.py" stage-publish `
 HEAD-check every published URL (`200 OK` + `Content-Length` match), verify the web-host binary prune script exists, update the landing manifest (`src/data/download-artifacts.ts` or equivalent), and open the PR to `main` only after verification passes:
 
 ```powershell
-python "<skill_dir>/scripts/release_flow_cli.py" verify-links `
+python "<skill_dir>/scripts/release_client.py" verify-links `
   --manifest .build/publish-plan.json `
   --landing-repo ../ai-middleware-landing-page `
   --prune-script ../ai-middleware-landing-page/scripts/ensure-publish.js `

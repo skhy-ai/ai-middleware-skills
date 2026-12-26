@@ -24,21 +24,21 @@ Packages a domain-agnostic pattern for single-object interactive 3D CAD configur
 
 ```bash
 # 1. Scaffold a parametric CAD workbench HTML shell from a JSON parameter schema
-uv run --no-project scripts/cad_workbench.py scaffold --out-dir ./tools/my-cad --title "Enclosure Studio" --schema ./schema.json --output ./cad_manifest.json
+uv run --no-project scripts/cad_client.py scaffold --out-dir ./tools/my-cad --title "Enclosure Studio" --schema ./schema.json --output ./cad_manifest.json
 
 # 2. Inspect a generated or exported binary/ASCII STL mesh
-uv run --no-project scripts/cad_workbench.py inspect-stl --stl ./model.stl --output ./stl_metrics.json
+uv run --no-project scripts/cad_client.py inspect-stl --stl ./model.stl --output ./stl_metrics.json
 
 # 3. Encode / decode shareable base64 ?params= URL tokens
-uv run --no-project scripts/cad_workbench.py encode-params --params ./preset.json --output ./url_token.json
-uv run --no-project scripts/cad_workbench.py decode-params --token "eyJsZW5ndGgiOjF9" --output ./decoded.json
+uv run --no-project scripts/cad_client.py encode-params --params ./preset.json --output ./url_token.json
+uv run --no-project scripts/cad_client.py decode-params --token "eyJsZW5ndGgiOjF9" --output ./decoded.json
 ```
 
 ## Utility Scripts
 
-- `scripts/cad_workbench.py scaffold --out-dir <dir> --title <str> --schema <params.json> --output <manifest.json>`: Generates a domain-agnostic HTML workbench shell (`index.html`) wired to local vendored `three.min.js`, spherical orbit/pan/zoom controls, `cadGroup` vs `fxGroup` export separation, `?params=` hydration, and binary STL export. Rejects traversal paths and malformed schemas (`exit 1`).
-- `scripts/cad_workbench.py inspect-stl --stl <file.stl> --output <metrics.json>`: Auto-detects ASCII vs Binary STL, verifies triangle byte count and finite coordinates, and reports triangle count, bounding box (`min`/`max`/`size`), total surface area, signed volume, and degenerate zero-area triangle count (`exit 1` on corrupt/empty STL).
-- `scripts/cad_workbench.py encode-params --params <values.json> --output <token.json>` & `decode-params --token <b64> --output <values.json>`: Round-trips UTF-8 JSON parameter state into URL-safe base64 `?params=` payloads and verifies payload length stays safely under browser URL limits (`<= 2048` chars).
+- `scripts/cad_client.py scaffold --out-dir <dir> --title <str> --schema <params.json> --output <manifest.json>`: Generates a domain-agnostic HTML workbench shell (`index.html`) wired to local vendored `three.min.js`, spherical orbit/pan/zoom controls, `cadGroup` vs `fxGroup` export separation, `?params=` hydration, and binary STL export. Rejects traversal paths and malformed schemas (`exit 1`).
+- `scripts/cad_client.py inspect-stl --stl <file.stl> --output <metrics.json>`: Auto-detects ASCII vs Binary STL, verifies triangle byte count and finite coordinates, and reports triangle count, bounding box (`min`/`max`/`size`), total surface area, signed volume, and degenerate zero-area triangle count (`exit 1` on corrupt/empty STL).
+- `scripts/cad_client.py encode-params --params <values.json> --output <token.json>` & `decode-params --token <b64> --output <values.json>`: Round-trips UTF-8 JSON parameter state into URL-safe base64 `?params=` payloads and verifies payload length stays safely under browser URL limits (`<= 2048` chars).
 
 ## Workflow
 

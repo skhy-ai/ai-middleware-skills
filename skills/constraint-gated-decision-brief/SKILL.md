@@ -23,20 +23,20 @@ Prevents silent optimization errors and leaky stakeholder reports across hardwar
 
 ```bash
 # 1. Audit static hardware catalog + ROM cost tiers (fails on silent tier-key misses)
-uv run --no-project scripts/decision_audit.py audit-catalog --catalog ./catalog.json --pricing-tiers ./tiers.json --output ./audit_catalog.json
+uv run --no-project scripts/decision_brief_client.py audit-catalog --catalog ./catalog.json --pricing-tiers ./tiers.json --output ./audit_catalog.json
 
 # 2. Validate ranked tradeoff candidates against feasibility gates & physical ceilings
-uv run --no-project scripts/decision_audit.py validate-ranking --results ./candidates.json --gates ./gates.json --output ./audit_ranking.json
+uv run --no-project scripts/decision_brief_client.py validate-ranking --results ./candidates.json --gates ./gates.json --output ./audit_ranking.json
 
 # 3. Audit executive brief vs technical BOM (vendor leakage, hero KPIs, image paths)
-uv run --no-project scripts/decision_audit.py check-brief --exec-html ./exec_brief.html --vendors ./vendors.json --asset-root ./output --output ./audit_brief.json
+uv run --no-project scripts/decision_brief_client.py check-brief --exec-html ./exec_brief.html --vendors ./vendors.json --asset-root ./output --output ./audit_brief.json
 ```
 
 ## Utility Scripts
 
-- `scripts/decision_audit.py audit-catalog --catalog <catalog.json> --pricing-tiers <tiers.json> --output <audit.json>`: Verifies every catalog item resolves an **exact** pricing tier key in `pricing-tiers` (preventing silent fallback to wrong cost buckets), checks finite non-negative masses/costs, and flags computed solver outputs masquerading as static inputs (`exit 1` on any mismatch).
-- `scripts/decision_audit.py validate-ranking --results <candidates.json> --gates <gates.json> --output <validation.json>`: Verifies hard constraints + physical plausibility ceilings (e.g., upper velocity/efficiency/thermal caps), system-level vs component-level margin separation, strict feasible-over-infeasible ordering, non-placeholder disqualification reasons, and explicit zero-winner warnings (`exit 1` on violation).
-- `scripts/decision_audit.py check-brief --exec-html <path> --vendors <vendors.json> --asset-root <dir> [--required-kpis <keys>] [--output <audit.json>]`: Fails (`exit 1`) if any vendor/supplier name leaks into the executive brief, if required winner KPIs are missing/placeholder, or if any local `<img>` asset path is broken outside/inside `--asset-root`.
+- `scripts/decision_brief_client.py audit-catalog --catalog <catalog.json> --pricing-tiers <tiers.json> --output <audit.json>`: Verifies every catalog item resolves an **exact** pricing tier key in `pricing-tiers` (preventing silent fallback to wrong cost buckets), checks finite non-negative masses/costs, and flags computed solver outputs masquerading as static inputs (`exit 1` on any mismatch).
+- `scripts/decision_brief_client.py validate-ranking --results <candidates.json> --gates <gates.json> --output <validation.json>`: Verifies hard constraints + physical plausibility ceilings (e.g., upper velocity/efficiency/thermal caps), system-level vs component-level margin separation, strict feasible-over-infeasible ordering, non-placeholder disqualification reasons, and explicit zero-winner warnings (`exit 1` on violation).
+- `scripts/decision_brief_client.py check-brief --exec-html <path> --vendors <vendors.json> --asset-root <dir> [--required-kpis <keys>] [--output <audit.json>]`: Fails (`exit 1`) if any vendor/supplier name leaks into the executive brief, if required winner KPIs are missing/placeholder, or if any local `<img>` asset path is broken outside/inside `--asset-root`.
 
 ## Workflow
 

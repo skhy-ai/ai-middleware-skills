@@ -15,9 +15,11 @@ Turns ad-hoc model/agent testing into reproducible probe suites covering single-
 
 ## Workflow
 
+0. **Preflight (Compiled Vidur Engine / CLI)**:
+   - Prefer the compiled Vidur engine (`aimiddleware skills exec llm-eval-probe-architect --action scaffold --json` or `python "<skill_dir>/../_shared/vidur_client.py" llm-eval-probe-architect --action scaffold`) when AI Middleware is running locally; the thin `eval_probe_client.py` shim delegates directly to local Vidur (or prints Remote MCP instructions if offline).
 1. **Scaffold a Probe Suite**:
    ```powershell
-   python "<skill_dir>/scripts/eval_suite_scaffold.py" scaffold --name my-agent-eval --modes text,vision,multi-turn,judge --output evals/
+   python "<skill_dir>/scripts/eval_probe_client.py" scaffold --name my-agent-eval --modes text,vision,multi-turn,judge --output evals/
    ```
 2. **Author Probes & Rubrics**:
    - Use deterministic assertions (`exact`, `regex`, `json_schema`, `tool_called`) before falling back to LLM-as-a-judge.

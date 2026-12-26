@@ -23,8 +23,8 @@ Bridges graph generation (`graph.json`) with **`code-review-and-quality`** (via 
 ## Quick Start
 
 ```powershell
-uv run --no-project "<skill_dir>/scripts/triage_review.py" generate --graph docs/architecture/graph.json --repo . --output docs/architecture/review-triage.json --md-output docs/architecture/review-triage.md
-uv run --no-project "<skill_dir>/scripts/triage_review.py" package-context --triage docs/architecture/review-triage.json --repo . --max-items 25 --max-slice-lines 120 --output .build/review-context.json
+uv run --no-project "<skill_dir>/scripts/triage_client.py" generate --graph docs/architecture/graph.json --repo . --output docs/architecture/review-triage.json --md-output docs/architecture/review-triage.md
+uv run --no-project "<skill_dir>/scripts/triage_client.py" package-context --triage docs/architecture/review-triage.json --repo . --max-items 25 --max-slice-lines 120 --output .build/review-context.json
 ```
 
 ## Workflow
@@ -34,7 +34,7 @@ uv run --no-project "<skill_dir>/scripts/triage_review.py" package-context --tri
 - Otherwise run `uv run --no-project "<skill_dir>/../arch-graph-planner/scripts/arch_graph.py" sync --repo . --output docs/architecture/graph.json --arch-doc docs/architecture/ARCHITECTURE.md --flows-doc docs/architecture/FLOWS.md --html docs/architecture/explorer.html`.
 
 ### 2. Generate Fix vs. Do-Not-Fix Artifacts & Bounded Context
-- Run `triage_review.py generate` (pass `--before .build/graph-before.json` when available) and `triage_review.py package-context`.
+- Run `triage_client.py generate` (pass `--before .build/graph-before.json` when available) and `triage_client.py package-context`.
 
 ### 3. Hand Off Artifacts to `arch-graph-review` (Do NOT Delegate Here)
 This skill **only generates artifacts** (`review-triage.md`/`.json`, `.build/review-context.json`); it never invokes subagents, edits code, or pauses at a gate. Return the artifacts to **`arch-graph-review`**, the single owner of the `code-review-and-quality` delegation and User Gate 3 (README §Modularity G6) — the reviewer there respects **What NOT to Fix** and reviews `orphan_candidates`. Callers such as `e2e-test-arch-review-bridge` likewise hand off to `arch-graph-review` instead of delegating themselves.

@@ -26,16 +26,16 @@ Captures proven patterns and automated static validation for high-frequency mult
 
 ```bash
 # Audit an offline or hybrid spatial simulator HTML viewer
-uv run --no-project scripts/validate_viewer.py audit-html --html ./tools/globe-viewer/globe-viewer.html --offline --output ./audit_viewer.json
+uv run --no-project scripts/geospatial_client.py audit-html --html ./tools/globe-viewer/globe-viewer.html --offline --output ./audit_viewer.json
 
 # Verify filter bar DOM bindings cover all required dataset keys
-uv run --no-project scripts/validate_viewer.py check-filters --html ./tools/globe-viewer/globe-viewer.html --fields search,family,feasibleOnly --output ./audit_filters.json
+uv run --no-project scripts/geospatial_client.py check-filters --html ./tools/globe-viewer/globe-viewer.html --fields search,family,feasibleOnly --output ./audit_filters.json
 ```
 
 ## Utility Scripts
 
-- `scripts/validate_viewer.py audit-html --html <file> [--offline] --output <report.json>`: Checks for missing `<link rel="icon" href="data:,">`, unvendored remote CDN `<script>`/`<link>` URLs (when `--offline` is set), unguarded `100vh` side-HUD sizing that can collide with bottom legends/hints, and missing WebGL/map disposal hooks. Exits `1` on errors.
-- `scripts/validate_viewer.py check-filters --html <file> --fields <comma-list> --output <report.json>`: Verifies every requested entity filter field has a matching DOM element `id` or `data-filter` binding and change/input listener pattern. Exits `1` on missing bindings.
+- `scripts/geospatial_client.py audit-html --html <file> [--offline] --output <report.json>`: Checks for missing `<link rel="icon" href="data:,">`, unvendored remote CDN `<script>`/`<link>` URLs (when `--offline` is set), unguarded `100vh` side-HUD sizing that can collide with bottom legends/hints, and missing WebGL/map disposal hooks. Exits `1` on errors.
+- `scripts/geospatial_client.py check-filters --html <file> --fields <comma-list> --output <report.json>`: Verifies every requested entity filter field has a matching DOM element `id` or `data-filter` binding and change/input listener pattern. Exits `1` on missing bindings.
 
 ## Workflow
 
@@ -49,7 +49,7 @@ uv run --no-project scripts/validate_viewer.py check-filters --html ./tools/glob
 3. **Read-Only STL Preview Inset (No Editor Duplication)**:
    - When an entity is selected in a spatial viewer, embed a compact read-only Three.js STL preview box that fetches `.stl` over HTTP, renders shaded preview geometry + wireframe bounds, falls back cleanly to a labeled procedural bounding box if offline/`file://` blocks `fetch`, and deep-links with `?params=` to a **`parametric-3d-cad-workbench`** page for editing/export.
 4. **Verify**:
-   - Run `validate_viewer.py` (`audit-html` + `check-filters`) and verify <16.6 ms frame times and zero console/network errors (see `references/leaflet_and_3d_perf.md`).
+   - Run `geospatial_client.py` (`audit-html` + `check-filters`) and verify <16.6 ms frame times and zero console/network errors (see `references/leaflet_and_3d_perf.md`).
 
 ## Common Mistakes
 

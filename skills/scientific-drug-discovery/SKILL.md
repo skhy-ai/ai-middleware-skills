@@ -17,7 +17,7 @@ Provides a reproducible molecular screening and QSAR pipeline usable with RDKit,
 
 1. **Lipinski & Veber Gate (Stdlib CLI)**:
    ```powershell
-   python "<skill_dir>/scripts/lipinski_check.py" check --mw 340 --clogp 2.8 --hbd 2 --hba 5 --tpsa 72 --rotbonds 4
+   python "<skill_dir>/scripts/drug_client.py" check --mw 340 --clogp 2.8 --hbd 2 --hba 5 --tpsa 72 --rotbonds 4
    ```
    Flags violations against Lipinski Ro5 (`MW <= 500`, `cLogP <= 5`, `HBD <= 5`, `HBA <= 10`) and Veber oral bioavailability (`TPSA <= 140`, `RotBonds <= 10`).
 2. **QSAR & Series Curation**:

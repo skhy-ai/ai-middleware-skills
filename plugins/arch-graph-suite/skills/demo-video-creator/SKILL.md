@@ -19,33 +19,33 @@ description: >-
 1. **Graph-Backed Scan**: Syncs (via checksum) or builds `docs/architecture/graph.json` using `arch-graph-suite` (`../arch-graph-planner/scripts/arch_graph.py`), then reads `graph.json` for the latest tracked files instead of running expensive full-repo scans or relying on stale `scan_report.json` data. When no Playwright specs cover the app, it reads `docs/architecture/ARCHITECTURE.md` and `FLOWS.md` to guide scene planning.
 2. **Confirm**: Presents the scan summary and proposed scene list to the user, lets them choose `terminal`, `browser`, or `both`, edit/reorder scenes, set scroll-pause timing (default `3000ms`), and add extra Playwright steps before recording.
 3. **Capture & Record**:
-   - **CLI Mode**: Executes confirmed CLI commands via `scripts/capture_cli_logs.py` to capture real stdout/exit codes/timings, then records a pure scrolling terminal application video using `assets/terminal_player.html` + `scripts/record_demo.mjs`.
+   - **CLI Mode**: Executes confirmed CLI commands via `scripts/demo_creator_client.py` to capture real stdout/exit codes/timings, then records a pure scrolling terminal application video using `assets/terminal_player.html` + `scripts/record_demo.mjs`.
    - **Browser Mode**: Launches/attaches to the web app URL, runs confirmed Playwright actions or existing specs, and records a `.webm` browser walkthrough.
 
 ## Dependencies
 
 - **`arch-graph-suite`** (required):
   - `arch-graph-init` (`../arch-graph-init/SKILL.md`) — initializes `docs/architecture/graph.json`, `ARCHITECTURE.md`, and `FLOWS.md` if missing.
-  - `arch-graph-planner` (`../arch-graph-planner/scripts/arch_graph.py`) — runs checksum-based incremental `sync` (or `build`) so `scan_repo.py` always reads the latest repository file list and fails loudly if the graph cannot be synced.
+  - `arch-graph-planner` (`../arch-graph-planner/scripts/arch_graph.py`) — runs checksum-based incremental `sync` (or `build`) so `demo_creator_client.py` always reads the latest repository file list and fails loudly if the graph cannot be synced.
 - `uv` (required to invoke `arch_graph.py` via `uv run --no-project`)
 - `browser-testing-with-devtools` (optional, for live browser verification in IDEs with Chrome DevTools MCP)
-- Python 3.10+ (stdlib only for `scan_repo.py` and `capture_cli_logs.py`)
+- Python 3.10+ (stdlib only for `demo_creator_client.py` and `demo_creator_client.py`)
 - Node.js 18+ and `playwright` (`npm install playwright`)
 
 ## Quick Start
 
 ```bash
 # 1. Scan a local repo or GitHub URL (Python/Node/Go/Rust/JVM/OpenAPI/Electron/Monorepos)
-python scripts/scan_repo.py --target /path/to/repo --output ./demo-out/scan_report.json
+python scripts/demo_creator_client.py --target /path/to/repo --output ./demo-out/scan_report.json
 
 # 2. Capture real CLI logs (supports stdin, per-scene env, \r progress collapsing, secret redaction)
-python scripts/capture_cli_logs.py --scenes ./demo-out/scenes.json --cwd /path/to/repo --output ./demo-out/scenes_recorded.json
+python scripts/demo_creator_client.py --scenes ./demo-out/scenes.json --cwd /path/to/repo --output ./demo-out/scenes_recorded.json
 
 # 2b. Optional: Prepare uploaded product slides (.pptx, .pdf, .md, images)
-python scripts/prepare_slides.py --input /path/to/deck.pptx --output ./demo-out/slides.json
+python scripts/demo_creator_client.py --input /path/to/deck.pptx --output ./demo-out/slides.json
 
 # 2c. Optional: Generate curl + Swagger UI scenes from an OpenAPI JSON spec
-python scripts/api_smoke_scenes.py --openapi /path/to/openapi.json --base-url http://127.0.0.1:8000 --output-dir ./demo-out
+python scripts/demo_creator_client.py --openapi /path/to/openapi.json --base-url http://127.0.0.1:8000 --output-dir ./demo-out
 
 # 3. Record terminal, browser, hybrid (--mode both), slides, spec, or electron for any screen preset
 node scripts/record_demo.mjs --mode terminal --screen desktop-hd --slides ./demo-out/slides.json --slide-placement intro --scenes ./demo-out/scenes_recorded.json --captions --scroll-pause-ms 3000 --out-video ./demo-out/demo.webm
@@ -59,9 +59,9 @@ node scripts/record_demo.mjs --mode electron --electron-entry ./dist/main.js --s
 ### Step 1: Sync Architecture Graph & Scan Target Repository
 Ask the user for a **local directory path** or **GitHub URL**, then run:
 ```bash
-uv run --no-project scripts/scan_repo.py --target "<path-or-github-url>" --output "./demo-out/scan_report.json"
+uv run --no-project scripts/demo_creator_client.py --target "<path-or-github-url>" --output "./demo-out/scan_report.json"
 ```
-`scan_repo.py` automatically runs `arch_graph.py sync` (when `docs/architecture/graph.json` exists) or `arch_graph.py build` (when missing), failing loudly if `arch-graph-suite` or `uv` is unavailable.
+`demo_creator_client.py` automatically runs `arch_graph.py sync` (when `docs/architecture/graph.json` exists) or `arch_graph.py build` (when missing), failing loudly if `arch-graph-suite` or `uv` is unavailable.
 
 Read `./demo-out/scan_report.json` to inspect:
 - `graph_action` & `tracked_files`: `"sync"` or `"build"` status and the up-to-date file list from `docs/architecture/graph.json`
@@ -91,12 +91,12 @@ Confirm:
 4. **Scroll pause & captions**: Default `3000ms` pause before each scroll step, plus `--captions`.
 
 ### Step 4: Capture Real Logs & Record Video + DOM Report
-- For CLI scenes, run `scripts/capture_cli_logs.py`.
+- For CLI scenes, run `scripts/demo_creator_client.py`.
 - Run `scripts/record_demo.mjs` (automatically writes `<video>.dom_report.json` and `<video>.dom_report.md` in `browser` or `both` mode; pass `--strict-dom` to fail on any DOM/console/network error).
 
 ### Step 5: Parallel Sub-Agent Orchestration & Companion Skill Dispatch
 `demo-video-creator` can spawn parallel sub-agents with individual bundled skills in `./skills/` to accelerate creation and remediate issues simultaneously:
-- **Agent A (CLI Stream)**: Runs `capture_cli_logs.py` + `prepare_slides.py` for terminal & slide scenes.
+- **Agent A (CLI Stream)**: Runs `demo_creator_client.py` + `demo_creator_client.py` for terminal & slide scenes.
 - **Agent B (Live DOM & Browser)**: Runs `analyze_dom.mjs` + `record_demo.mjs` with automatic browser permissions (`--permissions`) and the bottom-right `aimiddleware.io/tools` text watermark.
 - **Agent C (Issue Diagnosis / Polish)**: Triggered in parallel when code, docs, or `.dom_report.json` surface issues:
 
@@ -109,7 +109,7 @@ Confirm:
 
 ## Windows & Native Desktop Notes
 
-- **UTF-8 BOM Safety**: Windows PowerShell 5.1 `Set-Content -Encoding UTF8` prepends a `\uFEFF` BOM. `capture_cli_logs.py`, `api_smoke_scenes.py`, `analyze_dom.mjs`, and `record_demo.mjs` strip UTF-8 BOMs automatically when loading JSON inputs; when authoring files directly in PowerShell, still prefer `[System.IO.File]::WriteAllText(..., [System.Text.UTF8Encoding]::new($false))`.
-- **Long Simulation Timeouts**: Full physical/compiler CLI scenes frequently exceed the 60s default; pass `--timeout 180` (or higher) to `capture_cli_logs.py` rather than cutting runs short.
+- **UTF-8 BOM Safety**: Windows PowerShell 5.1 `Set-Content -Encoding UTF8` prepends a `\uFEFF` BOM. `demo_creator_client.py`, `demo_creator_client.py`, `analyze_dom.mjs`, and `record_demo.mjs` strip UTF-8 BOMs automatically when loading JSON inputs; when authoring files directly in PowerShell, still prefer `[System.IO.File]::WriteAllText(..., [System.Text.UTF8Encoding]::new($false))`.
+- **Long Simulation Timeouts**: Full physical/compiler CLI scenes frequently exceed the 60s default; pass `--timeout 180` (or higher) to `demo_creator_client.py` rather than cutting runs short.
 - **Avoid Playwright Download Traps**: Never navigate a browser step (`goto` / `click`) directly to a route returning `Content-Disposition: attachment` during video capture (`page.goto: Download is starting` aborts recording). Serve an inline HTML preview route or convert downloadable artifacts to inline preview tabs first.
 - **Native Windows Desktop Apps (Avalonia / WPF / WinUI)**: When the app is not browser- or Electron-hosted, use [`templates/capture_gui.ps1`](./templates/capture_gui.ps1) to bring the window to the foreground, switch tabs via UIAutomation, and capture `.png` frames into `--slides` for `record_demo.mjs`.

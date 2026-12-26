@@ -17,7 +17,7 @@ Provides a repeatable security posture audit across application headers (CSP/COR
 
 1. **Run the Automated Posture Scan**:
    ```powershell
-   python "<skill_dir>/scripts/security_posture_scan.py" scan --repo . --output .build/posture.json
+   python "<skill_dir>/scripts/security_posture_client.py" scan --repo . --output .build/posture.json
    ```
 2. **Review & Remediate Findings**:
    - **CSP Hardening**: Eliminate `unsafe-eval`, `unsafe-inline` in `script-src`, and wildcard `*` sources in HTML meta tags, `_headers`, `vercel.json`, `netlify.toml`, or Electron `session.defaultSession.webRequest`.

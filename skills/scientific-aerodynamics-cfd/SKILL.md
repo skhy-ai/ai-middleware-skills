@@ -24,8 +24,8 @@ Provides deterministic compressible and rarefied flow-regime checks plus structu
 
 1. **Verify Continuum / Rarefied Flow Regime (Stdlib CLI)**:
    ```powershell
-   python "<skill_dir>/scripts/aero_calc.py" regime --velocity-m-s 250 --temp-k 250 --chord-m 1.2
-   python "<skill_dir>/scripts/aero_calc.py" knudsen --mean-free-path-m 120.0 --char-length-m 0.5
+   python "<skill_dir>/scripts/aero_client.py" regime --velocity-m-s 250 --temp-k 250 --chord-m 1.2
+   python "<skill_dir>/scripts/aero_client.py" knudsen --mean-free-path-m 120.0 --char-length-m 0.5
    ```
    Reports Mach number, speed of sound, isentropic $P_0/P$ and $T_0/T$, or Knudsen number (`continuum`, `slip`, `transitional`, `free-molecular`) and recommended solver family.
 2. **CFD / DSMC Solver & Polar Sweep Gate**:

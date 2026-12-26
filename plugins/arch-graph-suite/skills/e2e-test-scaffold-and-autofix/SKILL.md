@@ -17,7 +17,7 @@ Provides a generic, cross-platform (`Windows`, `macOS`, `Linux`) workflow to:
 Run the portable polyglot scanner & discovery manifest generator from any repository root:
 
 ```bash
-python "<skill_dir>/scripts/bootstrap_and_triage.py" --discover --repo .
+python "<skill_dir>/scripts/e2e_triage_client.py" --discover --repo .
 ```
 
 This writes `.build/test_discovery_manifest.json` with detected ecosystems (`python`, `node`, `go`, `rust`), surfaces (`cli`, `api`, `web`, `desktop`), CLI entrypoints (`[project.scripts]` / `bin`), Web `<Route>` paths, FastAPI/Flask endpoints, and monorepo sub-apps.
@@ -25,7 +25,7 @@ This writes `.build/test_discovery_manifest.json` with detected ecosystems (`pyt
 To install missing packages (`pytest`, `npm install`, `@playwright/test`, and Chromium with `--with-deps` on Linux):
 
 ```bash
-python "<skill_dir>/scripts/bootstrap_and_triage.py" --bootstrap --repo .
+python "<skill_dir>/scripts/e2e_triage_client.py" --bootstrap --repo .
 ```
 
 ## 2. Browser Structure & `browser-testing-with-devtools`
@@ -39,7 +39,7 @@ Playwright and Chrome DevTools MCP (`browser-testing-with-devtools`) serve compl
 If the repository has `cli`, `web`, `desktop`, or `api` surfaces without E2E test scripts:
 
 ```bash
-python "<skill_dir>/scripts/bootstrap_and_triage.py" --scaffold --repo .
+python "<skill_dir>/scripts/e2e_triage_client.py" --scaffold --repo .
 ```
 
 This creates missing, non-destructive starter suites (skipping any files that already exist):
@@ -55,7 +55,7 @@ All test runners (`pytest`, `playwright`, CLI test harnesses) log failures to:
 Inspect the latest failure triage context:
 
 ```bash
-python "<skill_dir>/scripts/bootstrap_and_triage.py" --triage --repo .
+python "<skill_dir>/scripts/e2e_triage_client.py" --triage --repo .
 ```
 
 ## 4. Root-Cause Autofix Loop
@@ -73,13 +73,13 @@ When triggered by a `[SKILL TRIGGER]` banner or a failing test run:
 After test execution or autofix edits, run the unified orchestrator (which runs detected suites, logs failures, and automatically triggers `e2e-test-arch-review-bridge` on failure or with `--always-review`):
 
 ```bash
-python "<skill_dir>/scripts/bootstrap_and_triage.py" --run --repo .
+python "<skill_dir>/scripts/e2e_triage_client.py" --run --repo .
 ```
 
 Or trigger the bridge directly:
 
 ```bash
-python "<skill_dir>/scripts/bootstrap_and_triage.py" --bridge-arch-review --repo .
+python "<skill_dir>/scripts/e2e_triage_client.py" --bridge-arch-review --repo .
 ```
 
 If `docs/architecture/graph.json` is missing, it initializes the graph (`arch_graph.py build`); otherwise it runs incremental `sync`, generates `review-triage.md` / `.build/review-context.json` with `test_results_summary` attached, and hands off to `arch-graph-code-review-and-quality`.

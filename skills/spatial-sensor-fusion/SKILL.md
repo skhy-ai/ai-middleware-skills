@@ -18,7 +18,7 @@ Guides multi-sensor track fusion across EO/IR (YOLO/RT-DETR), radar, RF directio
 
 1. **Validate Track Payloads (Stdlib CLI)**:
    ```powershell
-   python "<skill_dir>/scripts/track_schema_check.py" validate --file tracks.json
+   python "<skill_dir>/scripts/fusion_client.py" validate --file tracks.json
    ```
    Ensures every fused track includes `track_id`, UTC `timestamp`, valid `lat`/`lon` (or `enu_m`), `confidence` in `[0, 1]`, and `sensor_sources`.
 2. **Coordinate & Time Synchronization**:

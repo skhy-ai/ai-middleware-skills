@@ -14,13 +14,13 @@ description: >-
 
 ## Overview
 
-`cross-platform-installer` acts as a **coordinator skill** that orchestrates specialist subagents, sibling skills, and a stdlib-only Python CLI (`scripts/installer_cli.py`) to build secure, reproducible, OS-native installers for any repository in any language.
+`cross-platform-installer` acts as a **coordinator skill** that orchestrates specialist subagents, sibling skills, and a stdlib-only Python CLI (`scripts/installer_client.py`) to build secure, reproducible, OS-native installers for any repository in any language.
 
 ## Dependencies (Multi-Agent & Sibling Skills)
 
 Invoke and coordinate these skills/subagents rather than reimplementing their capabilities:
 
-- **`uv`**: Ensure `uv` is installed and on `PATH`. Always pass `--no-project` when running `installer_cli.py` inside a target repository.
+- **`uv`**: Ensure `uv` is installed and on `PATH`. Always pass `--no-project` when running `installer_client.py` inside a target repository.
 - **`research` subagent**: On complex or polyglot repositories, delegate semantic verification of `network-policy.json` (confirming service entrypoints, dynamic port bindings, and remote update/download endpoints).
 - **`security-auditor` subagent + `security-and-hardening` skill**: Audit `network-policy.json` for least-privilege firewall rules, verify no secrets/keys are bundled, and validate code-signing & CycloneDX SBOM outputs before release.
 - **`ci-cd-and-automation` skill**: Customize GitHub Actions release gates, signing secrets (`WINDOWS_CERT_PFX`, `APPLE_CODESIGN_ID`, `GPG_KEY_ID`), and `SHA256SUMS.txt` publishing.
@@ -31,26 +31,26 @@ Invoke and coordinate these skills/subagents rather than reimplementing their ca
 
 1. **Inspect & Discover Services/Network**:
    ```powershell
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" inspect --repo . --output .build/inspect.json
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" scan-network --repo . --output .build/network-policy.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" inspect --repo . --output .build/inspect.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" scan-network --repo . --output .build/network-policy.json
    ```
    - For complex repos, invoke the **`research` subagent** to review `.build/network-policy.json` and confirm all service ports, background daemons, and remote update/download servers.
 2. **Security Audit Gate**:
    - Invoke the **`security-auditor` subagent** (with `security-and-hardening`) to review `.build/network-policy.json` before scaffolding firewall rules.
 3. **Plan Matrix & Scaffold**:
    ```powershell
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" plan-matrix --inspect .build/inspect.json --oses windows,macos,linux --skip-incompatible --output .build/matrix.json
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" scaffold --matrix .build/matrix.json --network-policy .build/network-policy.json --repo . --target-dir scripts/installers --include-ci --output .build/scaffold.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" plan-matrix --inspect .build/inspect.json --oses windows,macos,linux --skip-incompatible --output .build/matrix.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" scaffold --matrix .build/matrix.json --network-policy .build/network-policy.json --repo . --target-dir scripts/installers --include-ci --output .build/scaffold.json
    ```
 4. **Check Native Packagers & Build**:
    ```powershell
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" check-packagers --output .build/packagers.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" check-packagers --output .build/packagers.json
    ```
    - Follow the **Mandatory Native Packager Policy Prompt** below before installing missing packagers or falling back to `.zip`/`.tar.gz`.
 5. **SBOM & Out-of-Repo Smoke Verification**:
    ```powershell
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" sbom --repo . --matrix .build/matrix.json --output .build/sbom.json
-   uv run --no-project "<skill_dir>/scripts/installer_cli.py" verify --artifact dist/installers/windows/app-core.zip --smoke-cmd "app.exe --help" --output .build/verify.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" sbom --repo . --matrix .build/matrix.json --output .build/sbom.json
+   uv run --no-project "<skill_dir>/scripts/installer_client.py" verify --artifact dist/installers/windows/app-core.zip --smoke-cmd "app.exe --help" --output .build/verify.json
    ```
 
 ## Utility Scripts

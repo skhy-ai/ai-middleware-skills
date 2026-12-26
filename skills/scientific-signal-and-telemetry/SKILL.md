@@ -23,12 +23,12 @@ Provides deterministic spectral FFT peak/SNR analysis, Nyquist aliasing checks, 
 
 1. **Spectral Vibration & Nyquist Check (Stdlib CLI)**:
    ```powershell
-   python "<skill_dir>/scripts/signal_calc.py" fft-peaks --file accel_samples.json --sample-rate-hz 200 --top-k 3
+   python "<skill_dir>/scripts/signal_client.py" fft-peaks --file accel_samples.json --sample-rate-hz 200 --top-k 3
    ```
    Applies Hann windowing, computes dominant peak frequencies and SNR (dB), and rejects target frequencies above the Nyquist limit ($f_s / 2$).
 2. **Deterministic Unit Conversion**:
    ```powershell
-   python "<skill_dir>/scripts/signal_calc.py" convert-units --value 7.75 --from km/s --to m/s
+   python "<skill_dir>/scripts/signal_client.py" convert-units --value 7.75 --from km/s --to m/s
    ```
    Rejects dimensionally incompatible conversions (e.g., `km` -> `bar`).
 3. **Optional AI Middleware Integration**:

@@ -37,28 +37,28 @@ Saves tokens by querying `docs/architecture/` rather than scanning or reading wh
 ### 1. Incremental Sync & Compact Digest
 
 ```powershell
-uv run --no-project "<skill_dir>/scripts/arch_graph.py" sync --repo . --output docs/architecture/graph.json --arch-doc docs/architecture/ARCHITECTURE.md --flows-doc docs/architecture/FLOWS.md --html docs/architecture/explorer.html
-uv run --no-project "<skill_dir>/scripts/arch_graph.py" summary --graph docs/architecture/graph.json
+uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" sync --repo . --output docs/architecture/graph.json --arch-doc docs/architecture/ARCHITECTURE.md --flows-doc docs/architecture/FLOWS.md --html docs/architecture/explorer.html
+uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" summary --graph docs/architecture/graph.json
 ```
 
 ### 2. Query Exact Method Line Ranges, Sequence Flows & Traversal
 
 - **Search & Query exact `start_line..end_line`**:
   ```powershell
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" search --graph docs/architecture/graph.json --query "<term>"
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" query --graph docs/architecture/graph.json --symbol "<name>"
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" search --graph docs/architecture/graph.json --query "<term>"
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" query --graph docs/architecture/graph.json --symbol "<name>"
   ```
 - **Read ONLY the target method/segment (or direct fallback)**:
   ```powershell
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" read-segment --repo . --graph docs/architecture/graph.json --symbol "<Class.method>" --context 2 --max-lines 150
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" read-segment --repo . --file "<relpath>" --start <N> --end <M> --max-lines 150
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" read-segment --repo . --graph docs/architecture/graph.json --symbol "<Class.method>" --context 2 --max-lines 150
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" read-segment --repo . --file "<relpath>" --start <N> --end <M> --max-lines 150
   ```
 - **Traverse or Generate UML Sequence / Class Views on User Feedback**:
   ```powershell
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" traverse --graph docs/architecture/graph.json --node "<module_or_symbol>" --depth 2 --direction both --format mermaid
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" sequence --graph docs/architecture/graph.json --entry "<entrypoint_or_symbol>" --depth 3 --format mermaid
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" class-diagram --graph docs/architecture/graph.json --node "<module>"
-  uv run --no-project "<skill_dir>/scripts/arch_graph.py" impact --graph docs/architecture/graph.json --target "<module_or_symbol>"
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" traverse --graph docs/architecture/graph.json --node "<module_or_symbol>" --depth 2 --direction both --format mermaid
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" sequence --graph docs/architecture/graph.json --entry "<entrypoint_or_symbol>" --depth 3 --format mermaid
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" class-diagram --graph docs/architecture/graph.json --node "<module>"
+  uv run --no-project "<skill_dir>/scripts/arch_graph_client.py" impact --graph docs/architecture/graph.json --target "<module_or_symbol>"
   ```
 
 ### 3. Trigger `planning-and-task-breakdown` & `documentation-and-adrs` Internally

@@ -17,7 +17,7 @@ Eliminates missing translation keys, broken marketplace/product images, and unre
 
 1. **Audit Locale JSON Key Parity & Local Image Links**:
    ```powershell
-   python "<skill_dir>/scripts/i18n_asset_audit.py" audit --repo . --locales-dir src/locales --output .build/i18n-audit.json
+   python "<skill_dir>/scripts/i18n_parity_client.py" audit --repo . --locales-dir src/locales --output .build/i18n-audit.json
    ```
 2. **Dark / Light Theme Parity Review**:
    - Check CSS custom properties / Tailwind `dark:` classes (see `references/theme_and_rtl_checklist.md`).

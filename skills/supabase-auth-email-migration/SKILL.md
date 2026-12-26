@@ -17,7 +17,7 @@ Prevents destructive schema drops, missing RLS policies, broken auth email redir
 
 1. **Audit SQL Migrations (Stdlib CLI)**:
    ```powershell
-   python "<skill_dir>/scripts/supabase_migration_audit.py" audit --migrations-dir supabase/migrations
+   python "<skill_dir>/scripts/supabase_migration_client.py" audit --migrations-dir supabase/migrations
    ```
    Flags unguarded `DROP TABLE` / `DROP COLUMN`, `CREATE TABLE` without `ENABLE ROW LEVEL SECURITY`, and hardcoded service-role JWTs.
 2. **Auth Email & CSP Alignment**:

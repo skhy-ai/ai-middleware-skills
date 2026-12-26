@@ -25,8 +25,8 @@ Provides deterministic orbital calculations, transfer $\Delta v$ budgeting, VLEO
 
 1. **Deterministic Transfer & VLEO Closure (Stdlib CLI)**:
    ```powershell
-   python "<skill_dir>/scripts/orbit_calc.py" hohmann --r1-km 6778 --r2-km 42164
-   python "<skill_dir>/scripts/orbit_calc.py" vleo-budget --alt-km 220 --area-m2 0.25 --cd 2.2 --thrust-mn 4.0 --intake-area-m2 0.12
+   python "<skill_dir>/scripts/orbit_client.py" hohmann --r1-km 6778 --r2-km 42164
+   python "<skill_dir>/scripts/orbit_client.py" vleo-budget --alt-km 220 --area-m2 0.25 --cd 2.2 --thrust-mn 4.0 --intake-area-m2 0.12
    ```
    Computes $\Delta v_1$, $\Delta v_2$, transfer time, or VLEO atmospheric density, drag (mN), intake mass-flow (mg/s), and thrust-to-drag closure margin.
 2. **High-Fidelity Propagation**:
