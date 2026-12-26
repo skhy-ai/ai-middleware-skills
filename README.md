@@ -19,6 +19,91 @@ aimiddleware skills install scientific-drug-discovery
 
 You can also browse all available tools and copy install commands on the AI Middleware Landing Page (`/tools`).
 
+## Running Skills Locally with the AI Middleware CLI
+
+All proprietary execution engines now live inside the compiled **AI Middleware (`vidur`)** binary (`23` engines, `66` MCP tools). The open-source skills in this repo contain only `SKILL.md`, JSON schemas, unit tests, and thin `*_client.py` shims that talk locally to `aimiddleware` / `vidur`.
+
+### 1. Check Local Daemons & Available Engines
+
+```bash
+# Confirm local daemons are running (vidur:8000+, datas:8001+, datac:8002+, orchestrator:8003+)
+aimiddleware status --json
+
+# List compiled skill engines hosted by Vidur and their actions/entitlements
+aimiddleware skills engines --json
+
+# List tactical domain skill clusters
+aimiddleware skills domains --json
+```
+
+> If port `8000` is occupied, `daemon_manager.py` automatically shifts the 4-port series (`8010`–`8013`) and records the active ports in `.aimiddleware_daemons.json`. Both `aimiddleware` and the thin client shims auto-discover the active port.
+
+### 2. Execute Any Compiled Skill Engine (`aimiddleware skills exec`)
+
+```bash
+# General form
+aimiddleware skills exec <skill-slug> --action <action> [--args-json '<json>'] [--repo <path>] [--json]
+
+# Examples
+aimiddleware skills exec llm-eval-probe-architect --action scaffold --args-json '{"name":"my-eval","modes":["text","vision","multi-turn","judge"]}' --json
+aimiddleware skills exec arch-graph-planner --action sync --repo . --json
+aimiddleware skills exec scientific-orbital-mechanics --action hohmann --args-json '{"r1_km":6778,"r2_km":7000}' --json
+aimiddleware skills exec ai-search-seo-geo --action audit --repo . --json
+aimiddleware skills exec repo-history-sanitizer --action audit --repo . --json
+```
+
+> `repo-history-sanitizer` also keeps its standalone open-source `scripts/repo_sanitize.py` utility for offline git-history hygiene.
+> For gated/pro tier engines, unlock the local Quantum Vault first with `aimiddleware vault unlock`.
+
+### 3. Call via Thin Client Shims (Python)
+
+Every migrated skill includes a lightweight `scripts/*_client.py` shim that wraps `skills/_shared/vidur_client.py`. It probes local `vidur` HTTP (`/health` → `POST /api/v2/skills/<slug>/run`) and falls back to `aimiddleware skills exec <slug> --json`:
+
+```bash
+# Shared thin client
+python skills/_shared/vidur_client.py llm-eval-probe-architect --action scaffold
+
+# Per-skill named shim
+python skills/scientific-orbital-mechanics/scripts/orbit_client.py hohmann --r1-km 6778 --r2-km 7000
+python plugins/arch-graph-suite/skills/arch-graph-planner/scripts/arch_graph_client.py sync --repo .
+```
+
+### 4. Use with Claude Code, OpenCode, Cursor & Windsurf (Local `stdio` MCP)
+
+Expose all compiled Vidur skill engines as native MCP tools using `aimiddleware mcp serve`:
+
+- **Claude Code** (`.mcp.json`):
+  ```json
+  {
+    "mcpServers": {
+      "aimiddleware-vidur": {
+        "command": "aimiddleware",
+        "args": ["mcp", "serve"]
+      }
+    }
+  }
+  ```
+- **OpenCode** (`opencode.json`):
+  ```json
+  {
+    "mcp": {
+      "aimiddleware-vidur": {
+        "type": "local",
+        "command": ["aimiddleware", "mcp", "serve"]
+      }
+    }
+  }
+  ```
+
+You can also inspect the same tool list over local HTTP at `http://127.0.0.1:<vidur_port>/api/v2/mcp/skills-tools` or from the **Built-In Vidur Skill Tools** tab in **AI Middleware Desktop UI → MCP Gateway**.
+
+### 5. Attach Skills to AI Middleware Hub Chat Sessions
+
+```bash
+aimiddleware skills attach arch-graph-planner
+aimiddleware skills detach arch-graph-planner
+```
+
 ## Skill Groups: Independent vs. Dependent
 
 Skills in this repository fall into **4 groups**:
@@ -93,7 +178,7 @@ These skills can be used **independently of each other**, but require the **`aim
 | `documentation-and-adrs` | **Independent** | None | Bundled in `plugins/arch-graph-suite/` |
 | `code-review-and-quality` | **Independent** | None | Bundled in `plugins/arch-graph-suite/` |
 | `e2e-test-scaffold-and-autofix` | **Independent** (optional bridge) | None for E2E; optional `arch-graph-suite` for `--bridge-arch-review` | `aimiddleware skills install e2e-test-scaffold-and-autofix` |
-| `arch-graph-init` | **Dependent** | `arch-graph-planner` (`arch_graph.py`), `documentation-and-adrs` | `aimiddleware skills install arch-graph-init` |
+| `arch-graph-init` | **Dependent** | `arch-graph-planner` (`arch_graph_client.py`), `documentation-and-adrs` | `aimiddleware skills install arch-graph-init` |
 | `arch-graph-planner` | **Dependent** | `arch-graph-init` (`graph.json`), `planning-and-task-breakdown`, `documentation-and-adrs` | `aimiddleware skills install arch-graph-planner` |
 | `arch-graph-code-review-and-quality` | **Dependent** | `arch-graph-planner` (`graph.json`), `code-review-and-quality` | `aimiddleware skills install arch-graph-code-review-and-quality` |
 | `arch-graph-review` | **Dependent** | `arch-graph-planner` (`sync`), `arch-graph-code-review-and-quality`, `documentation-and-adrs` | `aimiddleware skills install arch-graph-review` |
@@ -102,8 +187,9 @@ These skills can be used **independently of each other**, but require the **`aim
 
 ## Does This Require an MCP Server?
 
-**No.** None of the skills in `ai-middleware-skills` require an MCP server to download or run:
-- Skills execute **locally** using `uv`, Python 3.10+, Node.js, or the `aimiddleware` CLI.
+**No.** None of the skills in `ai-middleware-skills` require an external MCP server to download or run:
+- Migrated proprietary engines execute **locally inside `vidur`** via `aimiddleware skills exec <slug> --action <act> --json` or each skill's thin `*_client.py` shim (`skills/_shared/vidur_client.py`).
+- External agents (Claude Code, OpenCode, Cursor, Windsurf) can *optionally* connect to the built-in local `stdio` MCP bridge (`aimiddleware mcp serve`) or HTTP endpoint (`/api/v2/mcp/skills-tools`) to expose all compiled engines as native MCP tools.
 - `aimiddleware-hub-chat-mcp` helps you *configure and manage* MCP servers inside AI Middleware Hub, and `demo-video-creator` / `e2e-test-scaffold-and-autofix` optionally pair with `chrome-devtools-mcp` for live browser inspection.
 
 ## Hosting & IP Protection Strategy (Local Compiled Core + Remote MCP)
