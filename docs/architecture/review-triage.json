@@ -1,0 +1,673 @@
+{
+  "generated_at": "2026-12-26T10:17:04+00:00",
+  "repo": "C:\\Projects\\ai-middleware-workspace\\ai-middleware-skills",
+  "summary": {
+    "fix_total": 35,
+    "do_not_fix_total": 46,
+    "by_fix_bucket": {
+      "parse_errors": 0,
+      "import_cycles": 0,
+      "oversized_modules": 1,
+      "untested_hotspots": 0,
+      "missing_docstrings": 28,
+      "orphan_candidates": 6
+    },
+    "by_do_not_fix_bucket": {
+      "declared_roots": 45,
+      "ignored_directories": 0,
+      "dynamic_hooks": 1,
+      "healthy_unchanged": 0
+    }
+  },
+  "what_to_fix": {
+    "parse_errors": [],
+    "import_cycles": [],
+    "oversized_modules": [
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/record_demo.mjs",
+        "line_range": "L1-L120",
+        "severity": "Structural",
+        "reason": "689 lines, 24 symbols (exceeds 600L/30 syms)",
+        "recommended_action": "Decompose into cohesive single-purpose helpers/submodules"
+      }
+    ],
+    "untested_hotspots": [],
+    "missing_docstrings": [
+      {
+        "module": "plugins/arch-graph-suite/install.ps1",
+        "line_range": "L1-L30",
+        "severity": "Docs",
+        "missing_module_doc": true,
+        "missing_symbols": [],
+        "tier1_symbols": [],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/arch-graph-code-review-and-quality/scripts/triage_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/arch-graph-planner/scripts/arch_graph_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/analyze_dom.mjs",
+        "line_range": "L24-L45",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "parseArgs",
+          "findCachedChromiumExecutable",
+          "launchBrowser",
+          "waitForUrl",
+          "stopServer",
+          "main",
+          "selectorFor"
+        ],
+        "tier1_symbols": [],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/demo_creator_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/record_demo.mjs",
+        "line_range": "L26-L29",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "readJsonStripBom",
+          "parseViewport",
+          "parseArgs",
+          "findCachedChromiumExecutable",
+          "launchBrowser",
+          "applyWatermark",
+          "waitForUrl",
+          "startServer",
+          "stopServer",
+          "formatTs"
+        ],
+        "tier1_symbols": [],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/templates/capture_gui.ps1",
+        "line_range": "L65-L83",
+        "severity": "Docs",
+        "missing_module_doc": true,
+        "missing_symbols": [
+          "Save-WindowFrame"
+        ],
+        "tier1_symbols": [],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/e2e-test-scaffold-and-autofix/scripts/e2e_triage_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/_shared/vidur_client.py",
+        "line_range": "L97-L107",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/ai-provider-gateway-routing/scripts/provider_routing_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/ai-search-seo-geo/scripts/seo_geo_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/cloud-security-posture-audit/scripts/security_posture_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/commerce-marketplace-checkout/scripts/catalog_parity_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/constraint-gated-decision-brief/scripts/decision_brief_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/cross-platform-installer/scripts/installer_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/docs-hub-and-pdf-viewer/scripts/docs_link_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/geospatial-3d-simulator/scripts/geospatial_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/i18n-theme-parity/scripts/i18n_parity_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/llm-eval-probe-architect/scripts/eval_probe_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/multi-repo-release-distribution/scripts/release_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/parametric-3d-cad-workbench/scripts/cad_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/repo-history-sanitizer/scripts/repo_sanitize.py",
+        "line_range": "L323-L371",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/scientific-aerodynamics-cfd/scripts/aero_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/scientific-drug-discovery/scripts/drug_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/scientific-orbital-mechanics/scripts/orbit_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/scientific-signal-and-telemetry/scripts/signal_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/spatial-sensor-fusion/scripts/fusion_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      },
+      {
+        "module": "skills/supabase-auth-email-migration/scripts/supabase_migration_client.py",
+        "line_range": "L61-L84",
+        "severity": "Docs",
+        "missing_module_doc": false,
+        "missing_symbols": [
+          "main"
+        ],
+        "tier1_symbols": [
+          "main"
+        ],
+        "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+        "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)"
+      }
+    ],
+    "orphan_candidates": [
+      {
+        "module": "plugins/arch-graph-suite/install.ps1",
+        "line_range": "L1-L38",
+        "severity": "Confirm Before Delete",
+        "reason": "Unreferenced non-root module (0 incoming imports)",
+        "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots"
+      },
+      {
+        "module": "plugins/arch-graph-suite/install.sh",
+        "line_range": "L1-L34",
+        "severity": "Confirm Before Delete",
+        "reason": "Unreferenced non-root module (0 incoming imports)",
+        "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/install.ps1",
+        "line_range": "L1-L26",
+        "severity": "Confirm Before Delete",
+        "reason": "Unreferenced non-root module (0 incoming imports)",
+        "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/install.sh",
+        "line_range": "L1-L22",
+        "severity": "Confirm Before Delete",
+        "reason": "Unreferenced non-root module (0 incoming imports)",
+        "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/templates/capture_gui.ps1",
+        "line_range": "L1-L60",
+        "severity": "Confirm Before Delete",
+        "reason": "Unreferenced non-root module (0 incoming imports)",
+        "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/templates/capture_gui.ps1",
+        "line_range": "L65-L80",
+        "severity": "Confirm Before Delete",
+        "reason": "Unreferenced function `Save-WindowFrame` (0 detected callers/handlers/API calls)",
+        "recommended_action": "Confirm with user: delete dead function OR wire/export it"
+      }
+    ]
+  },
+  "what_not_to_fix": {
+    "declared_roots": [
+      {
+        "module": "plugins/arch-graph-suite/skills/arch-graph-code-review-and-quality/scripts/triage_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/arch-graph-code-review-and-quality/tests/test_triage_review.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/arch-graph-planner/scripts/arch_graph_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/arch-graph-planner/tests/test_arch_graph.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/analyze_dom.mjs",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/demo_creator_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/record_demo.mjs",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/demo-video-creator/tests/test_demo_video_creator.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "plugins/arch-graph-suite/skills/e2e-test-scaffold-and-autofix/scripts/e2e_triage_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/_shared/vidur_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/ai-provider-gateway-routing/scripts/provider_routing_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/ai-provider-gateway-routing/tests/test_provider_routing_audit.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/ai-search-seo-geo/scripts/seo_geo_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/ai-search-seo-geo/tests/test_seo_geo_audit.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/cloud-security-posture-audit/scripts/security_posture_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/cloud-security-posture-audit/tests/test_security_posture_scan.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/commerce-marketplace-checkout/scripts/catalog_parity_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/commerce-marketplace-checkout/tests/test_catalog_parity_check.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/constraint-gated-decision-brief/scripts/decision_brief_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/cross-platform-installer/scripts/installer_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/cross-platform-installer/tests/test_installer_cli.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/docs-hub-and-pdf-viewer/scripts/docs_link_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/docs-hub-and-pdf-viewer/tests/test_docs_link_audit.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/geospatial-3d-simulator/scripts/geospatial_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/i18n-theme-parity/scripts/i18n_parity_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/i18n-theme-parity/tests/test_i18n_asset_audit.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/llm-eval-probe-architect/scripts/eval_probe_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/llm-eval-probe-architect/tests/test_eval_suite_scaffold.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/multi-repo-release-distribution/scripts/release_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/multi-repo-release-distribution/tests/test_release_flow_cli.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/parametric-3d-cad-workbench/scripts/cad_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/repo-history-sanitizer/scripts/repo_sanitize.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/repo-history-sanitizer/tests/test_repo_sanitize.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-aerodynamics-cfd/scripts/aero_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-aerodynamics-cfd/tests/test_aero_calc.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-drug-discovery/scripts/drug_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-drug-discovery/tests/test_lipinski_check.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-orbital-mechanics/scripts/orbit_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-orbital-mechanics/tests/test_orbit_calc.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-signal-and-telemetry/scripts/signal_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/scientific-signal-and-telemetry/tests/test_signal_calc.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/spatial-sensor-fusion/scripts/fusion_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/spatial-sensor-fusion/tests/test_track_schema_check.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/supabase-auth-email-migration/scripts/supabase_migration_client.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      },
+      {
+        "module": "skills/supabase-auth-email-migration/tests/test_supabase_migration_audit.py",
+        "reason": "Declared root, test, entrypoint, or route handler"
+      }
+    ],
+    "ignored_directories": [],
+    "dynamic_hooks": [
+      {
+        "module": "skills/cross-platform-installer/tests/test_installer_cli.py",
+        "symbol": "test_inspect_multiple_languages",
+        "line_range": "L56-L64",
+        "reason": "Framework/route/CLI hook (pytest.mark.parametrize(('manifest_name', 'content', 'expected_lang', 'expected_extras'), [('package.json', '{\"name\":\"node-tool\",\"version\":\"2.0.0\",\"bin\":{\"nt\":\"bin.js\"},\"optionalDependencies\":{\"sharp\":\"^0.33\"}}', 'node', ['sharp']), ('Cargo.toml', '[package]\\nname = \"rust-tool\"\\nversion = \"0.4.0\"\\n[features]\\ndefault = []\\ncuda = []\\n', 'rust', ['cuda']), ('go.mod', 'module github.com/example/gotool\\n\\ngo 1.22\\n', 'go', []), ('CMakeLists.txt', 'cmake_minimum_required(VERSION 3.20)\\nproject(cpp_tool)\\n', 'cpp', []), ('MyTool.csproj', '<Project Sdk=\"Microsoft.NET.Sdk\"></Project>\\n', 'dotnet', [])]))"
+      }
+    ],
+    "healthy_unchanged": []
+  }
+}

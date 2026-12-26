@@ -1,0 +1,255 @@
+{
+  "generated_at": "2026-12-26T10:17:04+00:00",
+  "summary": {
+    "fix_total": 35,
+    "do_not_fix_total": 46,
+    "by_fix_bucket": {
+      "parse_errors": 0,
+      "import_cycles": 0,
+      "oversized_modules": 1,
+      "untested_hotspots": 0,
+      "missing_docstrings": 28,
+      "orphan_candidates": 6
+    },
+    "by_do_not_fix_bucket": {
+      "declared_roots": 45,
+      "ignored_directories": 0,
+      "dynamic_hooks": 1,
+      "healthy_unchanged": 0
+    }
+  },
+  "do_not_fix_counts": {
+    "declared_roots": 45,
+    "ignored_directories": 0,
+    "dynamic_hooks": 1,
+    "healthy_unchanged": 0
+  },
+  "packaged_items": 25,
+  "slices": [
+    {
+      "bucket": "oversized_modules",
+      "severity": "Structural",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/record_demo.mjs",
+      "line_range": "L1-L120",
+      "reason": "689 lines, 24 symbols (exceeds 600L/30 syms)",
+      "recommended_action": "Decompose into cohesive single-purpose helpers/submodules",
+      "excerpt": "1: #!/usr/bin/env node\n2: /**\n3:  * Universal Playwright Demo Video Recorder for demo-video-creator (v1.2).\n4:  * Modes:\n5:  *   --mode terminal : Renders scenes JSON in assets/terminal_player.html with ANSI colors & smooth scroll.\n6:  *   --mode browser  : Opens a live URL (optionally started via --start-cmd), highlights elements, runs steps JSON.\n7:  *   --mode both     : Records terminal scenes followed seamlessly by browser steps in one .webm.\n8:  *   --mode spec     : Runs an existing Playwright .spec.ts/.spec.js file with video recording enabled.\n9:  *   --mode electron : Launches an Electron app (--electron-entry main.js) via _electron.launch and records video.\n10:  * Extras: --captions (floating step overlay + chapters.vtt/.txt), --export-mp4, --export-gif.\n11:  */\n12: \n13: import fs from 'node:fs';\n14: import os from 'node:os';\n15: import path from 'node:path';\n16: import { spawn, spawnSync } from 'node:child_process';\n17: import { fileURLToPath, pathToFileURL } from 'node:url';\n18: import { chromium, _electron as electron } from 'playwright';\n19: \n20: const SCREEN_PRESETS = {\n21:   'desktop-hd': { width: 1920, height: 1080 },\n22:   'desktop-compact': { width: 1280, height: 800 },\n23:   'square': { width: 1080, height: 1080 },\n24:   'mobile-portrait': { width: 720, height: 1280 },\n25: };\n26: \n27: function readJsonStripBom(filePath) {\n28:   return JSON.parse(fs.readFileSync(filePath, 'utf-8').replace(/^\\uFEFF/, ''));\n29: }\n30: \n31: function parseViewport(spec) {\n32:   const m = String(spec || '').match(/^(\\d{3,4})x(\\d{3,4})$/i);\n33:   if (!m) return null;\n34:   return { width: Number(m[1]), height: Number(m[2]) };\n35: }\n36: \n37: const DEFAULT_PERMISSIONS = [\n38:   'geolocation',\n39:   'notifications',\n40:   'clipboard-read',\n41:   'clipboard-write',\n42:   'camera',\n43:   'microphone',\n44: ];\n45: \n46: function parseArgs(argv) {\n47:   const args = {\n48:     mode: 'terminal',\n49:     scrollPauseMs: 3000,\n50:     readyTimeoutMs: 30000,\n51:     title: 'aimiddleware \u2014 Terminal Demo',\n52:     prompt: 'dev@aimiddleware',\n53:     exportMp4: false,\n54:     exportGif: false,\n55:     captions: false,\n56:     strictDom: false,\n57:     watermark: true,\n58:     watermarkText: 'aimiddleware.io/tools',\n59:     permissions: DEFAULT_PERMISSIONS,\n60:     slidePlacement: 'intro',\n61:     viewport: { width: 1280, height: 800 },\n62:   };\n63:   for (let i = 2; i < argv.length; i++) {\n64:     const k = argv[i];\n65:     if (k === '--help' || k === '-h') {\n66:       console.log(\n67:         'Usage: node scripts/record_demo.mjs --mode terminal|browser|both|slides|spec|electron [--screen desktop-hd|desktop-compact|square|mobile-portrait] [--viewport 1280x800] [--slides slides.json] [--slide-placement intro|outro|only] [--scenes scenes.json] [--url http://localhost:5173] [--steps steps.json] [--dom-report dom_report.json] [--strict-dom] [--permissions list|none] [--icon path.png] [--no-watermark] [--spec test.spec.ts] [--electron-entry main.js] [--start-cmd \"npm run dev\"] [--captions] [--scroll-pause-ms 3000] [--export-mp4] [--export-gif] --out-video demo.webm'\n68:       );\n69:       process.exit(0);\n70:     }\n71:     if (k === '--export-mp4') { args.exportMp4 = true; continue; }\n72:     if (k === '--export-gif') { args.exportGif = true; continue; }\n73:     if (k === '--captions') { args.captions = true; continue; }\n74:     if (k === '--strict-dom') { args.strictDom = true; continue; }\n75:     if (k === '--no-watermark') { args.watermark = false; continue; }\n76:     const v = argv[i + 1];\n77:     if (k === '--mode') { args.mode = v; i++; }\n78:     else if (k === '--scenes') { args.scenes = v; i++; }\n79:     else if (k === '--slides') { args.slides = v; i++; }\n80:     else if (k === '--slide-placement') { args.slidePlacement = v; i++; }\n81:     else if (k === '--screen') { if (SCREEN_PRESETS[v]) args.viewport = SCREEN_PRESETS[v]; i++; }\n82:     else if (k === '--viewport') { const vp = parseViewport(v); if (vp) args.viewport = vp; i++; }\n83:     else if (k === '--url') { args.url = v; i++; }\n84:     else if (k === '--steps') { args.steps = v; i++; }\n85:     else if (k === '--dom-report') { args.domReport = v; i++; }\n86:     else if (k === '--watermark-text') { args.watermarkText = v; i++; }\n87:     else if (k === '--permissions') {\n88:       args.permissions = v === 'none' ? [] : String(v).split(',').map((s) => s.trim()).filter(Boolean);\n89:       i++;\n90:     }\n91:     else if (k === '--spec') { args.spec = v; i++; }\n92:     else if (k === '--electron-entry') { args.electronEntry = v; i++; }\n93:     else if (k === '--start-cmd') { args.startCmd = v; i++; }\n94:     else if (k === '--ready-timeout-ms') { args.readyTimeoutMs = Number(v) || 30000; i++; }\n95:     else if (k === '--out-video') { args.outVideo = v; i++; }\n96:     else if (k === '--screenshots-dir') { args.screenshotsDir = v; i++; }\n97:     else if (k === '--scroll-pause-ms') { args.scrollPauseMs = Number(v) || 3000; i++; }\n98:     else if (k === '--title') { args.title = v; i++; }\n99:     else if (k === '--prompt') { args.prompt = v; i++; }\n100:   }\n101:   if (!args.outVideo) {\n102:     console.error('Error: --out-video is required.');\n103:     process.exit(1);\n104:   }\n105:   return args;\n106: }\n107: \n108: function findCachedChromiumExecutable() {\n109:   const roots = [\n110:     process.env.PLAYWRIGHT_BROWSERS_PATH,\n111:     process.platform === 'win32'\n112:       ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'ms-playwright')\n113:       : process.platform === 'darwin'\n114:         ? path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')\n115:         : path.join(os.homedir(), '.cache', 'ms-playwright'),\n116:   ].filter(Boolean);\n117: \n118:   for (const root of roots) {\n119:     if (!fs.existsSync(root)) continue;\n120:     const dirs = fs.readdirSync(root).sort().reverse();"
+    },
+    {
+      "bucket": "orphan_candidates",
+      "severity": "Confirm Before Delete",
+      "module": "plugins/arch-graph-suite/install.ps1",
+      "line_range": "L1-L38",
+      "reason": "Unreferenced non-root module (0 incoming imports)",
+      "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots",
+      "excerpt": "1: param(\n2:     [switch]$AllIDEs\n3: )\n4: \n5: $ErrorActionPreference = \"Stop\"\n6: $BundleRoot = Split-Path -Parent $MyInvocation.MyCommand.Path\n7: $PluginDest = \"$HOME\\.gemini\\config\\plugins\\arch-graph-suite\"\n8: \n9: # 1. Install full self-sustained Antigravity plugin (single source for Antigravity, no duplicates in ~/.agents/skills)\n10: if (Test-Path $PluginDest) { Remove-Item -Recurse -Force $PluginDest }\n11: New-Item -ItemType Directory -Force -Path $PluginDest | Out-Null\n12: foreach ($item in @(\"plugin.json\", \"README.md\", \"rules\", \"skills\")) {\n13:     $src = Join-Path $BundleRoot $item\n14:     if (Test-Path $src) {\n15:         Copy-Item -Recurse -Force $src (Join-Path $PluginDest $item)\n16:     }\n17: }\n18: Write-Host \"[OK] Installed self-sustained Antigravity plugin to $PluginDest\"\n19: \n20: # 2. Optional: sync bundled skills to other agent CLIs / IDEs only when -AllIDEs is passed\n21: if ($AllIDEs) {\n22:     $BundledSkills = Get-ChildItem (Join-Path $BundleRoot \"skills\") -Directory\n23:     $SkillRoots = @(\n24:         \"$HOME\\.agents\\skills\",\n25:         \"$HOME\\.claude\\skills\",\n26:         \"$HOME\\.codeium\\windsurf\\skills\",\n27:         \"$HOME\\.cursor\\skills\"\n28:     )\n29:     foreach ($root in $SkillRoots) {\n30:         New-Item -ItemType Directory -Force -Path $root | Out-Null\n31:         foreach ($skill in $BundledSkills) {\n32:             $dst = Join-Path $root $skill.Name\n33:             if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }\n34:             Copy-Item -Recurse -Force $skill.FullName $dst\n35:         }\n36:         Write-Host \"[OK] Synced $($BundledSkills.Count) bundled skills to $root\"\n37:     }\n38: }"
+    },
+    {
+      "bucket": "orphan_candidates",
+      "severity": "Confirm Before Delete",
+      "module": "plugins/arch-graph-suite/install.sh",
+      "line_range": "L1-L34",
+      "reason": "Unreferenced non-root module (0 incoming imports)",
+      "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots",
+      "excerpt": "1: #!/usr/bin/env bash\n2: set -euo pipefail\n3: \n4: BUNDLE_ROOT=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\n5: PLUGIN_DEST=\"$HOME/.gemini/config/plugins/arch-graph-suite\"\n6: ALL_IDES=false\n7: if [[ \"${1:-}\" == \"--all-ides\" ]]; then\n8:   ALL_IDES=true\n9: fi\n10: \n11: # 1. Install full self-sustained Antigravity plugin (no duplicate copies in ~/.agents/skills)\n12: rm -rf \"$PLUGIN_DEST\"\n13: mkdir -p \"$PLUGIN_DEST\"\n14: for item in plugin.json README.md rules skills; do\n15:   if [ -e \"$BUNDLE_ROOT/$item\" ]; then\n16:     cp -r \"$BUNDLE_ROOT/$item\" \"$PLUGIN_DEST/\"\n17:   fi\n18: done\n19: echo \"[OK] Installed self-sustained Antigravity plugin to $PLUGIN_DEST\"\n20: \n21: # 2. Optional: sync bundled skills to other agent CLIs / IDEs only when --all-ides is passed\n22: if [ \"$ALL_IDES\" = true ]; then\n23:   SKILL_ROOTS=(\"$HOME/.agents/skills\" \"$HOME/.claude/skills\" \"$HOME/.codeium/windsurf/skills\" \"$HOME/.cursor/skills\")\n24:   for root in \"${SKILL_ROOTS[@]}\"; do\n25:     mkdir -p \"$root\"\n26:     for skill_dir in \"$BUNDLE_ROOT\"/skills/*; do\n27:       [ -d \"$skill_dir\" ] || continue\n28:       name=\"$(basename \"$skill_dir\")\"\n29:       rm -rf \"$root/$name\"\n30:       cp -r \"$skill_dir\" \"$root/$name\"\n31:     done\n32:     echo \"[OK] Synced bundled skills to $root\"\n33:   done\n34: fi"
+    },
+    {
+      "bucket": "orphan_candidates",
+      "severity": "Confirm Before Delete",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/install.ps1",
+      "line_range": "L1-L26",
+      "reason": "Unreferenced non-root module (0 incoming imports)",
+      "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots",
+      "excerpt": "1: # Installs demo-video-creator (lean runtime files only) into Antigravity, Claude Code, Windsurf, and Cursor skill directories\n2: $ErrorActionPreference = \"Stop\"\n3: $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path\n4: $FilesToCopy = @(\"SKILL.md\", \"README.md\", \"LICENSE\", \"package.json\")\n5: $DirsToCopy = @(\"scripts\", \"assets\", \"templates\", \"skills\")\n6: \n7: $Targets = @(\n8:     \"$HOME\\.agents\\skills\\demo-video-creator\",\n9:     \"$HOME\\.claude\\skills\\demo-video-creator\",\n10:     \"$HOME\\.codeium\\windsurf\\skills\\demo-video-creator\",\n11:     \"$HOME\\.cursor\\skills\\demo-video-creator\"\n12: )\n13: \n14: foreach ($Target in $Targets) {\n15:     if (Test-Path $Target) { Remove-Item -Recurse -Force $Target }\n16:     New-Item -ItemType Directory -Force -Path $Target | Out-Null\n17:     foreach ($f in $FilesToCopy) {\n18:         $src = Join-Path $RepoRoot $f\n19:         if (Test-Path $src) { Copy-Item -Force $src (Join-Path $Target $f) }\n20:     }\n21:     foreach ($d in $DirsToCopy) {\n22:         $srcDir = Join-Path $RepoRoot $d\n23:         if (Test-Path $srcDir) { Copy-Item -Recurse -Force $srcDir (Join-Path $Target $d) }\n24:     }\n25:     Write-Host \"[OK] Installed self-contained skill (with bundled skills) to $Target\"\n26: }"
+    },
+    {
+      "bucket": "orphan_candidates",
+      "severity": "Confirm Before Delete",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/install.sh",
+      "line_range": "L1-L22",
+      "reason": "Unreferenced non-root module (0 incoming imports)",
+      "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots",
+      "excerpt": "1: #!/usr/bin/env bash\n2: # Installs demo-video-creator (lean runtime files only) into Antigravity, Claude Code, Windsurf, and Cursor skill directories.\n3: set -euo pipefail\n4: \n5: REPO_ROOT=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\n6: TARGETS=(\n7:   \"$HOME/.agents/skills/demo-video-creator\"\n8:   \"$HOME/.claude/skills/demo-video-creator\"\n9:   \"$HOME/.codeium/windsurf/skills/demo-video-creator\"\n10:   \"$HOME/.cursor/skills/demo-video-creator\"\n11: )\n12: \n13: for target in \"${TARGETS[@]}\"; do\n14:   rm -rf \"$target\"\n15:   mkdir -p \"$target\"\n16:   for item in SKILL.md README.md LICENSE package.json scripts assets templates skills; do\n17:     if [ -e \"$REPO_ROOT/$item\" ]; then\n18:       cp -r \"$REPO_ROOT/$item\" \"$target/\"\n19:     fi\n20:   done\n21:   echo \"[OK] Installed self-contained skill (with bundled skills) to $target\"\n22: done"
+    },
+    {
+      "bucket": "orphan_candidates",
+      "severity": "Confirm Before Delete",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/templates/capture_gui.ps1",
+      "line_range": "L1-L60",
+      "reason": "Unreferenced non-root module (0 incoming imports)",
+      "recommended_action": "Confirm with user: delete dead module OR add to .arch-graph-ignore.json roots",
+      "excerpt": "1: <#\n2: .SYNOPSIS\n3: Generic Windows native desktop UI capturer (Avalonia / WPF / WinUI / Win32).\n4: Focuses a running desktop window, clicks named UIAutomation tabs or controls,\n5: and captures cropped window PNG frames suitable for demo-video-creator slides.\n6: #>\n7: param(\n8:     [Parameter(Mandatory = $true)]\n9:     [string]$ProcessName,\n10: \n11:     [string[]]$TabNames = @(),\n12: \n13:     [Parameter(Mandatory = $true)]\n14:     [string]$OutDir,\n15: \n16:     [int]$WaitMs = 900\n17: )\n18: \n19: Set-StrictMode -Version Latest\n20: $ErrorActionPreference = 'Stop'\n21: \n22: Add-Type -AssemblyName System.Windows.Forms\n23: Add-Type -AssemblyName System.Drawing\n24: Add-Type -AssemblyName UIAutomationClient\n25: Add-Type -AssemblyName UIAutomationTypes\n26: \n27: Add-Type @\"\n28: using System;\n29: using System.Runtime.InteropServices;\n30: \n31: public static class Win32WindowHelper {\n32:     [StructLayout(LayoutKind.Sequential)]\n33:     public struct RECT {\n34:         public int Left;\n35:         public int Top;\n36:         public int Right;\n37:         public int Bottom;\n38:     }\n39: \n40:     [DllImport(\"user32.dll\")]\n41:     public static extern bool SetForegroundWindow(IntPtr hWnd);\n42: \n43:     [DllImport(\"user32.dll\")]\n44:     public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);\n45: \n46:     [DllImport(\"user32.dll\")]\n47:     public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);\n48: }\n49: \"@\n50: \n51: $proc = Get-Process -Name $ProcessName -ErrorAction Stop |\n52:     Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |\n53:     Select-Object -First 1\n54: \n55: if ($null -eq $proc -or $proc.MainWindowHandle -eq [IntPtr]::Zero) {\n56:     throw \"No visible main window found for process '$ProcessName'.\"\n57: }\n58: \n59: New-Item -ItemType Directory -Path $OutDir -Force | Out-Null\n60: [Win32WindowHelper]::ShowWindowAsync($proc.MainWindowHandle, 9) | Out-Null"
+    },
+    {
+      "bucket": "orphan_candidates",
+      "severity": "Confirm Before Delete",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/templates/capture_gui.ps1",
+      "line_range": "L65-L80",
+      "reason": "Unreferenced function `Save-WindowFrame` (0 detected callers/handlers/API calls)",
+      "recommended_action": "Confirm with user: delete dead function OR wire/export it",
+      "excerpt": "65: \n66: function Save-WindowFrame {\n67:     param([string]$FileName)\n68:     $rect = New-Object Win32WindowHelper+RECT\n69:     if (-not [Win32WindowHelper]::GetWindowRect($proc.MainWindowHandle, [ref]$rect)) {\n70:         throw \"GetWindowRect failed for process '$ProcessName'.\"\n71:     }\n72:     $width = [Math]::Max(1, $rect.Right - $rect.Left)\n73:     $height = [Math]::Max(1, $rect.Bottom - $rect.Top)\n74:     $bmp = New-Object System.Drawing.Bitmap($width, $height)\n75:     $gfx = [System.Drawing.Graphics]::FromImage($bmp)\n76:     try {\n77:         $gfx.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)\n78:         $bmp.Save((Join-Path $OutDir $FileName), [System.Drawing.Imaging.ImageFormat]::Png)\n79:     } finally {\n80:         $gfx.Dispose()\n81:         $bmp.Dispose()\n82:     }\n83: }\n84: \n85: $idx = 0\n86: Save-WindowFrame -FileName (\"{0:D2}_overview.png\" -f $idx)\n87: \n88: foreach ($tabName in $TabNames) {\n89:     $idx++\n90:     $cond = New-Object System.Windows.Automation.PropertyCondition(\n91:         [System.Windows.Automation.AutomationElement]::NameProperty,\n92:         $tabName\n93:     )\n94:     $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)\n95:     if ($null -eq $el) {"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/install.ps1",
+      "line_range": "L1-L30",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "1: param(\n2:     [switch]$AllIDEs\n3: )\n4: \n5: $ErrorActionPreference = \"Stop\"\n6: $BundleRoot = Split-Path -Parent $MyInvocation.MyCommand.Path\n7: $PluginDest = \"$HOME\\.gemini\\config\\plugins\\arch-graph-suite\"\n8: \n9: # 1. Install full self-sustained Antigravity plugin (single source for Antigravity, no duplicates in ~/.agents/skills)\n10: if (Test-Path $PluginDest) { Remove-Item -Recurse -Force $PluginDest }\n11: New-Item -ItemType Directory -Force -Path $PluginDest | Out-Null\n12: foreach ($item in @(\"plugin.json\", \"README.md\", \"rules\", \"skills\")) {\n13:     $src = Join-Path $BundleRoot $item\n14:     if (Test-Path $src) {\n15:         Copy-Item -Recurse -Force $src (Join-Path $PluginDest $item)\n16:     }\n17: }\n18: Write-Host \"[OK] Installed self-sustained Antigravity plugin to $PluginDest\"\n19: \n20: # 2. Optional: sync bundled skills to other agent CLIs / IDEs only when -AllIDEs is passed\n21: if ($AllIDEs) {\n22:     $BundledSkills = Get-ChildItem (Join-Path $BundleRoot \"skills\") -Directory\n23:     $SkillRoots = @(\n24:         \"$HOME\\.agents\\skills\",\n25:         \"$HOME\\.claude\\skills\",\n26:         \"$HOME\\.codeium\\windsurf\\skills\",\n27:         \"$HOME\\.cursor\\skills\"\n28:     )\n29:     foreach ($root in $SkillRoots) {\n30:         New-Item -ItemType Directory -Force -Path $root | Out-Null\n31:         foreach ($skill in $BundledSkills) {"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/arch-graph-code-review-and-quality/scripts/triage_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/arch-graph-planner/scripts/arch_graph_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/analyze_dom.mjs",
+      "line_range": "L24-L45",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "24: \n25: function parseArgs(argv) {\n26:   const args = { readyTimeoutMs: 30000, permissions: DEFAULT_PERMISSIONS };\n27:   for (let i = 2; i < argv.length; i++) {\n28:     const k = argv[i];\n29:     const v = argv[i + 1];\n30:     if (k === '--url') { args.url = v; i++; }\n31:     else if (k === '--start-cmd') { args.startCmd = v; i++; }\n32:     else if (k === '--pre-steps') { args.preSteps = v; i++; }\n33:     else if (k === '--ready-timeout-ms') { args.readyTimeoutMs = Number(v) || 30000; i++; }\n34:     else if (k === '--permissions') {\n35:       args.permissions = v === 'none' ? [] : String(v).split(',').map((s) => s.trim()).filter(Boolean);\n36:       i++;\n37:     }\n38:     else if (k === '--output') { args.output = v; i++; }\n39:   }\n40:   if (!args.url || !args.output) {\n41:     console.error('Usage: node scripts/analyze_dom.mjs --url <url> --output <dom_analysis.json> [--start-cmd <cmd>] [--pre-steps <steps.json>] [--permissions list|none]');\n42:     process.exit(1);\n43:   }\n44:   return args;\n45: }\n46: \n47: function findCachedChromiumExecutable() {\n48:   const roots = [\n49:     process.env.PLAYWRIGHT_BROWSERS_PATH,\n50:     process.platform === 'win32'\n51:       ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'ms-playwright')\n52:       : process.platform === 'darwin'\n53:         ? path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')\n54:         : path.join(os.homedir(), '.cache', 'ms-playwright'),"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/demo_creator_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if True else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/scripts/record_demo.mjs",
+      "line_range": "L26-L29",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "26: \n27: function readJsonStripBom(filePath) {\n28:   return JSON.parse(fs.readFileSync(filePath, 'utf-8').replace(/^\\uFEFF/, ''));\n29: }\n30: \n31: function parseViewport(spec) {\n32:   const m = String(spec || '').match(/^(\\d{3,4})x(\\d{3,4})$/i);\n33:   if (!m) return null;\n34:   return { width: Number(m[1]), height: Number(m[2]) };\n35: }\n36: \n37: const DEFAULT_PERMISSIONS = [\n38:   'geolocation',\n39:   'notifications',\n40:   'clipboard-read',\n41:   'clipboard-write',\n42:   'camera',\n43:   'microphone',\n44: ];\n45: \n46: function parseArgs(argv) {\n47:   const args = {\n48:     mode: 'terminal',\n49:     scrollPauseMs: 3000,\n50:     readyTimeoutMs: 30000,\n51:     title: 'aimiddleware \u2014 Terminal Demo',\n52:     prompt: 'dev@aimiddleware',\n53:     exportMp4: false,\n54:     exportGif: false,\n55:     captions: false,\n56:     strictDom: false,"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/demo-video-creator/templates/capture_gui.ps1",
+      "line_range": "L65-L83",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "65: \n66: function Save-WindowFrame {\n67:     param([string]$FileName)\n68:     $rect = New-Object Win32WindowHelper+RECT\n69:     if (-not [Win32WindowHelper]::GetWindowRect($proc.MainWindowHandle, [ref]$rect)) {\n70:         throw \"GetWindowRect failed for process '$ProcessName'.\"\n71:     }\n72:     $width = [Math]::Max(1, $rect.Right - $rect.Left)\n73:     $height = [Math]::Max(1, $rect.Bottom - $rect.Top)\n74:     $bmp = New-Object System.Drawing.Bitmap($width, $height)\n75:     $gfx = [System.Drawing.Graphics]::FromImage($bmp)\n76:     try {\n77:         $gfx.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)\n78:         $bmp.Save((Join-Path $OutDir $FileName), [System.Drawing.Imaging.ImageFormat]::Png)\n79:     } finally {\n80:         $gfx.Dispose()\n81:         $bmp.Dispose()\n82:     }\n83: }\n84: \n85: $idx = 0\n86: Save-WindowFrame -FileName (\"{0:D2}_overview.png\" -f $idx)\n87: \n88: foreach ($tabName in $TabNames) {\n89:     $idx++\n90:     $cond = New-Object System.Windows.Automation.PropertyCondition(\n91:         [System.Windows.Automation.AutomationElement]::NameProperty,\n92:         $tabName\n93:     )\n94:     $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)\n95:     if ($null -eq $el) {"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "plugins/arch-graph-suite/skills/e2e-test-scaffold-and-autofix/scripts/e2e_triage_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/_shared/vidur_client.py",
+      "line_range": "L97-L107",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "97: def main(argv: list[str] | None = None) -> int:\n98:     parser = argparse.ArgumentParser(description=\"Thin client for local Vidur compiled skill engines.\")\n99:     parser.add_argument(\"slug\", help=\"Skill slug (e.g. repo-history-sanitizer, llm-eval-probe-architect)\")\n100:     parser.add_argument(\"--action\", required=True, help=\"Engine action name\")\n101:     parser.add_argument(\"--args-json\", default=\"{}\", help=\"JSON object of action arguments\")\n102:     parser.add_argument(\"--repo\", default=None, help=\"Target repository path\")\n103:     args = parser.parse_args(argv)\n104: \n105:     res = run_via_vidur(args.slug, args.action, json.loads(args.args_json), repo=args.repo)\n106:     print(json.dumps(res, indent=2))\n107:     return 0\n108: \n109: \n110: if __name__ == \"__main__\":\n111:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/ai-provider-gateway-routing/scripts/provider_routing_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if True else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/ai-search-seo-geo/scripts/seo_geo_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/cloud-security-posture-audit/scripts/security_posture_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/commerce-marketplace-checkout/scripts/catalog_parity_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/constraint-gated-decision-brief/scripts/decision_brief_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if True else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/cross-platform-installer/scripts/installer_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if True else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/docs-hub-and-pdf-viewer/scripts/docs_link_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/geospatial-3d-simulator/scripts/geospatial_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if True else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    },
+    {
+      "bucket": "missing_docstrings",
+      "severity": "Docs",
+      "module": "skills/i18n-theme-parity/scripts/i18n_parity_client.py",
+      "line_range": "L61-L84",
+      "reason": "Missing tier-1/2 symbol docstring / why-comment (tier-3 exempt symbols excluded)",
+      "recommended_action": "Add tier-appropriate docstrings/why-comments per documentation-and-adrs \u00a7Docstring Tiers (or confirm deletion if unused/orphan)",
+      "excerpt": "61: def main(argv: Optional[List[str]] = None) -> int:\n62:     tokens = list(sys.argv[1:] if argv is None else argv)\n63:     if \"--help\" in tokens or \"-h\" in tokens:\n64:         print(\"Thin client for compiled Vidur engine: \" + SLUG)\n65:         print(\"Actions: \" + \", \".join(KNOWN_ACTIONS))\n66:         return 0\n67: \n68:     action, args, repo = _parse_kv_args(tokens)\n69:     res = run_via_vidur(SLUG, action, args=args, repo=repo)\n70:     report = res.get(\"result\", res)\n71:     out_text = json.dumps(report, indent=2)\n72: \n73:     out_path = args.get(\"output\") if False else None\n74:     if out_path:\n75:         p = Path(str(out_path))\n76:         p.parent.mkdir(parents=True, exist_ok=True)\n77:         payload = report.get(\"report\", report) if isinstance(report, dict) else report\n78:         p.write_text(json.dumps(payload, indent=2) + \"\\n\", encoding=\"utf-8\")\n79:     else:\n80:         print(out_text)\n81: \n82:     if isinstance(report, dict) and \"exit_code\" in report:\n83:         return int(report[\"exit_code\"])\n84:     return 0\n85: \n86: \n87: if __name__ == \"__main__\":\n88:     raise SystemExit(main())"
+    }
+  ]
+}
